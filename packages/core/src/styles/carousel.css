@@ -149,8 +149,8 @@
   display: block;
 }
 
-.mdc-carousel .mdc-slide[hidden] {
-  display: none !important;
+.mdc-carousel .mdc-viewport .mdc-slide[hidden] {
+  display: none;
 }
 
 .mdc-carousel .mdc-slide-image {
@@ -298,10 +298,10 @@
 
 /* Print / PDF Export: expand every slide vertically */
 @media print {
-  .mdc-carousel .mdc-header,
-  .mdc-carousel .mdc-footer .mdc-expand-btn,
-  .mdc-carousel .mdc-footer .mdc-counter {
-    display: none !important;
+  .mdc-carousel > .mdc-header,
+  .mdc-carousel > .mdc-footer .mdc-expand-btn,
+  .mdc-carousel > .mdc-footer .mdc-counter {
+    display: none;
   }
 
   .mdc-carousel {
@@ -309,10 +309,9 @@
     overflow: visible;
   }
 
-  .mdc-carousel .mdc-slide,
-  .mdc-carousel .mdc-slide[hidden] {
-    display: block !important;
-    break-inside: avoid;
+  .mdc-carousel .mdc-viewport .mdc-slide,
+  .mdc-carousel .mdc-viewport .mdc-slide[hidden] {
+    display: block;
     page-break-inside: avoid;
     margin-bottom: 1.25rem;
     padding-bottom: 0.75rem;
@@ -375,7 +374,7 @@
 }
 
 .mdc-lightbox .mdc-lightbox-counter {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.75rem;
   opacity: 0.8;
   margin-right: 0.25rem;
@@ -646,10 +645,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mdc-carousel .mdc-nav-btn,
-  .mdc-carousel .mdc-dot,
-  .mdc-carousel .mdc-expand-btn,
-  .mdc-lightbox .mdc-lightbox-btn {
-    transition: none !important;
+  .mdc-carousel .mdc-header .mdc-nav-btn,
+  .mdc-carousel .mdc-header .mdc-dot,
+  .mdc-carousel .mdc-footer .mdc-expand-btn,
+  .mdc-lightbox .mdc-lightbox-actions .mdc-lightbox-btn {
+    transition: none;
   }
 }
