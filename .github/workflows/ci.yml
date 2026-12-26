@@ -1,0 +1,181 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    name: Preflight workspace check
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check monorepo scaffold
+        id: check
+        shell: bash
+        run: |
+          if [ -f package.json ] && [ -d packages ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "Monorepo scaffold detected — running full CI."
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Workspace package.json not scaffolded yet (pre-M1). Skipping build/test jobs until M1 lands."
+          fi
+
+  verify:
+    name: Verify (${{ matrix.os }})
+    needs: preflight
+    if: needs.preflight.outputs.ready == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm install --frozen-lockfile
+          else
+            pnpm install
+          fi
+
+      - name: Typecheck
+        run: pnpm run typecheck
+
+      - name: Unit & zero-interference tests
+        run: pnpm run test
+
+      - name: Build all packages
+        run: pnpm run build
+
+  package-smoke:
+    name: Package VS Code (.vsix) & Obsidian bundle
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm install --frozen-lockfile
+          else
+            pnpm install
+          fi
+
+      - name: Build all packages
+        run: pnpm run build
+
+      - name: Package VS Code extension (.vsix)
+        shell: bash
+        run: |
+          mkdir -p artifacts/vscode
+          pnpm --filter @markdown-carousel/vscode run package
+          VSIX_FILE=$(find packages/vscode -maxdepth 2 -name "*.vsix" | head -n 1)
+          if [ -z "$VSIX_FILE" ]; then
+            echo "::error::No .vsix file produced by packages/vscode."
+            exit 1
+          fi
+          SIZE_BYTES=$(stat -c%s "$VSIX_FILE")
+          echo "Packaged $VSIX_FILE ($SIZE_BYTES bytes)"
+          if [ "$SIZE_BYTES" -gt 2097152 ]; then
+            echo "::error::.vsix bundle exceeds 2 MB ($SIZE_BYTES bytes) — check .vscodeignore for leaked node_modules."
+            exit 1
+          fi
+          cp "$VSIX_FILE" artifacts/vscode/
+
+      - name: Validate Obsidian release assets
+        shell: bash
+        run: |
+          mkdir -p artifacts/obsidian
+          for required in packages/obsidian/main.js packages/obsidian/manifest.json packages/obsidian/styles.css; do
+            if [ ! -s "$required" ]; then
+              echo "::error::Missing or empty required Obsidian asset: $required"
+              exit 1
+            fi
+          done
+
+          node -e '
+            const fs = require("fs");
+            const pkgManifest = JSON.parse(fs.readFileSync("packages/obsidian/manifest.json", "utf8"));
+            for (const key of ["id", "name", "version", "minAppVersion", "description", "author"]) {
+              if (!pkgManifest[key] || typeof pkgManifest[key] !== "string") {
+                throw new Error("Invalid or missing manifest.json field: " + key);
+              }
+            }
+            if (typeof pkgManifest.isDesktopOnly !== "boolean") {
+              throw new Error("manifest.json isDesktopOnly must be a boolean");
+            }
+            if (fs.existsSync("manifest.json")) {
+              const rootRaw = fs.readFileSync("manifest.json", "utf8").trim();
+              const pkgRaw = fs.readFileSync("packages/obsidian/manifest.json", "utf8").trim();
+              if (rootRaw !== pkgRaw) {
+                throw new Error("Root manifest.json is out of sync with packages/obsidian/manifest.json");
+              }
+            }
+            console.log("Obsidian manifest.json validated:", pkgManifest.id, pkgManifest.version);
+          '
+
+          cp packages/obsidian/main.js artifacts/obsidian/main.js
+          cp packages/obsidian/manifest.json artifacts/obsidian/manifest.json
+          cp packages/obsidian/styles.css artifacts/obsidian/styles.css
+
+      - name: Upload VS Code .vsix artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vscode-extension-vsix
+          path: artifacts/vscode/*.vsix
+          retention-days: 14
+
+      - name: Upload Obsidian plugin artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: obsidian-plugin-bundle
+          path: |
+            artifacts/obsidian/main.js
+            artifacts/obsidian/manifest.json
+            artifacts/obsidian/styles.css
+          retention-days: 14

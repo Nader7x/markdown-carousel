@@ -1,0 +1,260 @@
+name: Release & Publish
+
+# IMPORTANT: Obsidian Community Plugins & BRAT require exact semver tags
+# WITHOUT a leading "v" (e.g. "0.1.0", "1.0.0") matching manifest.json's version.
+on:
+  push:
+    tags:
+      - "[0-9]+.[0-9]+.[0-9]+"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Semver version to build (e.g. 0.1.0 — no leading v)"
+        required: true
+        type: string
+      dry_run:
+        description: "Build, validate & package without creating a GitHub Release or publishing"
+        required: false
+        default: true
+        type: boolean
+      publish_vscode_marketplace:
+        description: "Publish to Visual Studio Marketplace (requires VSCE_PAT secret)"
+        required: false
+        default: true
+        type: boolean
+      publish_open_vsx:
+        description: "Publish to Open VSX Registry (requires OVSX_PAT secret)"
+        required: false
+        default: true
+        type: boolean
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-validate:
+    name: Validate versions, test & build release assets
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      dry_run: ${{ steps.meta.outputs.dry_run }}
+      vsix_name: ${{ steps.package.outputs.vsix_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve release metadata
+        id: meta
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            VERSION="${GITHUB_REF_NAME}"
+            DRY_RUN="false"
+          else
+            VERSION="${{ inputs.version }}"
+            DRY_RUN="${{ inputs.dry_run }}"
+          fi
+
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Release version '$VERSION' must be strict semver X.Y.Z without a leading 'v' (required by Obsidian & BRAT)."
+            exit 1
+          fi
+
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "dry_run=$DRY_RUN" >> "$GITHUB_OUTPUT"
+
+      - name: Verify cross-package version alignment
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const expected = process.env.RELEASE_VERSION;
+
+            const vscodePkg = JSON.parse(fs.readFileSync("packages/vscode/package.json", "utf8"));
+            if (vscodePkg.version !== expected) {
+              throw new Error(`packages/vscode/package.json version (${vscodePkg.version}) !== tag (${expected})`);
+            }
+
+            const obsManifestRaw = fs.readFileSync("packages/obsidian/manifest.json", "utf8");
+            const obsManifest = JSON.parse(obsManifestRaw);
+            if (obsManifest.version !== expected) {
+              throw new Error(`packages/obsidian/manifest.json version (${obsManifest.version}) !== tag (${expected})`);
+            }
+
+            if (!fs.existsSync("manifest.json")) {
+              throw new Error("Root manifest.json is missing — required by Obsidian Community Plugins & BRAT.");
+            }
+            const rootManifestRaw = fs.readFileSync("manifest.json", "utf8");
+            if (rootManifestRaw.trim() !== obsManifestRaw.trim()) {
+              throw new Error("Root manifest.json must be byte-identical to packages/obsidian/manifest.json.");
+            }
+
+            const versionsPath = fs.existsSync("versions.json") ? "versions.json" : "packages/obsidian/versions.json";
+            const versions = JSON.parse(fs.readFileSync(versionsPath, "utf8"));
+            if (versions[expected] !== obsManifest.minAppVersion) {
+              throw new Error(`${versionsPath} must map "${expected}" -> "${obsManifest.minAppVersion}"`);
+            }
+
+            console.log(`All versions aligned cleanly at ${expected} (Obsidian minAppVersion: ${obsManifest.minAppVersion})`);
+          '
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck, test & build
+        run: |
+          pnpm run typecheck
+          pnpm run test
+          pnpm run build
+
+      - name: Assemble release assets & checksums
+        id: package
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          mkdir -p release-assets
+          pnpm --filter @markdown-carousel/vscode run package
+          VSIX_SRC=$(find packages/vscode -maxdepth 2 -name "*.vsix" | head -n 1)
+          if [ -z "$VSIX_SRC" ]; then
+            echo "::error::Failed to locate packaged .vsix file."
+            exit 1
+          fi
+
+          VSIX_NAME="markdown-carousel-${RELEASE_VERSION}.vsix"
+          cp "$VSIX_SRC" "release-assets/${VSIX_NAME}"
+          cp packages/obsidian/main.js release-assets/main.js
+          cp packages/obsidian/manifest.json release-assets/manifest.json
+          cp packages/obsidian/styles.css release-assets/styles.css
+
+          (cd release-assets && sha256sum "$VSIX_NAME" main.js manifest.json styles.css > SHA256SUMS.txt)
+          cat release-assets/SHA256SUMS.txt
+
+          echo "vsix_name=${VSIX_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload release bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-bundle-${{ steps.meta.outputs.version }}
+          path: release-assets/
+          retention-days: 30
+
+  github-release:
+    name: Create GitHub Release (Obsidian/BRAT + VS Code .vsix)
+    needs: build-and-validate
+    if: needs.build-and-validate.outputs.dry_run != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download release assets
+        uses: actions/download-artifact@v4
+        with:
+          name: release-bundle-${{ needs.build-and-validate.outputs.version }}
+          path: release-assets
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            release-assets/*.vsix
+            release-assets/main.js
+            release-assets/manifest.json
+            release-assets/styles.css
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.build-and-validate.outputs.version }}
+          VSIX_NAME: ${{ needs.build-and-validate.outputs.vsix_name }}
+        run: |
+          gh release create "$VERSION" \
+            --repo "${{ github.repository }}" \
+            --title "$VERSION" \
+            --generate-notes \
+            "release-assets/${VSIX_NAME}" \
+            "release-assets/main.js" \
+            "release-assets/manifest.json" \
+            "release-assets/styles.css" \
+            "release-assets/SHA256SUMS.txt"
+
+  publish-vscode-marketplace:
+    name: Publish to Visual Studio Marketplace
+    needs: [build-and-validate, github-release]
+    if: >
+      needs.build-and-validate.outputs.dry_run != 'true' &&
+      (github.event_name == 'push' || inputs.publish_vscode_marketplace == true)
+    runs-on: ubuntu-latest
+    environment: vscode-marketplace
+    steps:
+      - name: Download release assets
+        uses: actions/download-artifact@v4
+        with:
+          name: release-bundle-${{ needs.build-and-validate.outputs.version }}
+          path: release-assets
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Publish .vsix to Visual Studio Marketplace
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+          VSIX_NAME: ${{ needs.build-and-validate.outputs.vsix_name }}
+        run: |
+          if [ -z "$VSCE_PAT" ]; then
+            echo "::notice::VSCE_PAT secret is not configured — skipping Visual Studio Marketplace publish."
+            exit 0
+          fi
+          npx --yes @vscode/vsce publish --packagePath "release-assets/${VSIX_NAME}" -p "$VSCE_PAT"
+
+  publish-open-vsx:
+    name: Publish to Open VSX Registry
+    needs: [build-and-validate, github-release]
+    if: >
+      needs.build-and-validate.outputs.dry_run != 'true' &&
+      (github.event_name == 'push' || inputs.publish_open_vsx == true)
+    runs-on: ubuntu-latest
+    environment: open-vsx
+    steps:
+      - name: Download release assets
+        uses: actions/download-artifact@v4
+        with:
+          name: release-bundle-${{ needs.build-and-validate.outputs.version }}
+          path: release-assets
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Publish .vsix to Open VSX
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+          VSIX_NAME: ${{ needs.build-and-validate.outputs.vsix_name }}
+        run: |
+          if [ -z "$OVSX_PAT" ]; then
+            echo "::notice::OVSX_PAT secret is not configured — skipping Open VSX Registry publish."
+            exit 0
+          fi
+          npx --yes ovsx publish "release-assets/${VSIX_NAME}" -p "$OVSX_PAT"
