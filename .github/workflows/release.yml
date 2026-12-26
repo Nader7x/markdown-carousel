@@ -246,7 +246,10 @@ jobs:
       needs.build-and-validate.outputs.dry_run != 'true' &&
       (github.event_name == 'push' || inputs.publish_open_vsx == true)
     runs-on: ubuntu-latest
-    environment: open-vsx
+    environment: production
+    permissions:
+      id-token: write
+      contents: read
     steps:
       - name: Download release assets
         uses: actions/download-artifact@v4
@@ -264,8 +267,9 @@ jobs:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
           VSIX_NAME: ${{ needs.build-and-validate.outputs.vsix_name }}
         run: |
-          if [ -z "$OVSX_PAT" ]; then
-            echo "::notice::OVSX_PAT secret is not configured — skipping Open VSX Registry publish."
-            exit 0
+          if [ -n "$OVSX_PAT" ]; then
+            npx --yes ovsx publish "release-assets/${VSIX_NAME}" -p "$OVSX_PAT"
+          else
+            # Trusted Publishing (OIDC via GitHub Actions environment: production)
+            npx --yes ovsx publish "release-assets/${VSIX_NAME}"
           fi
-          npx --yes ovsx publish "release-assets/${VSIX_NAME}" -p "$OVSX_PAT"
