@@ -13,7 +13,7 @@
     "@markdown-carousel/core": "workspace:*"
   },
   "devDependencies": {
-    "happy-dom": "^16.0.0",
+    "happy-dom": "^21.0.4",
     "obsidian": "^1.7.2"
   }
 }

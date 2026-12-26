@@ -1,6 +1,6 @@
 import path from 'node:path';
 import * as vscode from 'vscode';
-import type MarkdownIt from 'markdown-it';
+import type { MarkdownIt } from 'markdown-it';
 import { DEFAULT_CAROUSEL_CONFIG, type CarouselConfig } from './config.js';
 import { createCarouselMarkdownItPlugin } from './markdownItPlugin.js';
 import { LocalImageCache } from './pathResolver.js';
