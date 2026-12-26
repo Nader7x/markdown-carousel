@@ -258,7 +258,7 @@ function renderUnresolvedCard(slide: HTMLElement, reason: string, originalSrc: s
   card.append(title, pathEl, hint);
   const existingImg = slide.querySelector('img');
   if (existingImg) {
-    existingImg.style.display = 'none';
+    existingImg.classList.add('mdc-hidden-img');
   }
   slide.appendChild(card);
 }

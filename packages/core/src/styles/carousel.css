@@ -261,6 +261,10 @@
   outline-offset: 1px;
 }
 
+.mdc-carousel .mdc-slide img.mdc-hidden-img {
+  display: none;
+}
+
 /* Diagnostic card for unresolved local/external images */
 .mdc-carousel .mdc-unresolved {
   display: flex;

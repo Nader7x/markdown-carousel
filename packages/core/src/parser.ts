@@ -206,7 +206,7 @@ export interface SingleImageInfo {
  * Parses a single Obsidian wikilink image embed if the trimmed input is solely `![[...]]`.
  */
 function parseSingleWikilinkImage(trimmed: string): SingleImageInfo | null {
-  const match = trimmed.match(/^!\[\[([^\[\]\r\n]+)\]\]$/);
+  const match = trimmed.match(/^!\[\[([^[\]\r\n]+)\]\]$/);
   if (!match) {
     return null;
   }

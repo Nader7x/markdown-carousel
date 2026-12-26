@@ -43,17 +43,20 @@ const TRANSPARENT_PIXEL_DATA_URI =
   'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 async function readExternalFile(fsPath: string): Promise<Uint8Array> {
-  const g = globalThis as unknown as {
+  if (!Platform.isDesktopApp) {
+    throw new Error('External local files are only supported on desktop.');
+  }
+  const win = window as unknown as {
     require?: (id: string) => { promises?: { readFile: (p: string) => Promise<Uint8Array> } };
   };
-  if (typeof g.require === 'function') {
-    const fsMod = g.require('fs');
-    if (fsMod?.promises?.readFile) {
-      return await fsMod.promises.readFile(fsPath);
-    }
+  if (typeof win.require !== 'function') {
+    throw new Error('Desktop filesystem loader is unavailable.');
   }
-  const fsPromises = await import('node:fs/promises');
-  return await fsPromises.readFile(fsPath);
+  const fsMod = win.require('fs');
+  if (!fsMod?.promises?.readFile) {
+    throw new Error('Desktop fs.promises.readFile is unavailable.');
+  }
+  return await fsMod.promises.readFile(fsPath);
 }
 
 export class CarouselRenderChild extends MarkdownRenderChild {
@@ -501,7 +504,7 @@ export class CarouselRenderChild extends MarkdownRenderChild {
         }
       } catch {
         if (img) {
-          img.style.display = 'none';
+          img.classList.add('mdc-hidden-img');
           const card = slideEl.createDiv({ cls: 'mdc-unresolved' });
           card.createDiv({ cls: 'mdc-unresolved-title', text: 'Local image not found' });
           card.createDiv({ cls: 'mdc-unresolved-path', text: req.fsPath });
