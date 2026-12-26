@@ -151,7 +151,7 @@ export class CarouselRenderChild extends MarkdownRenderChild {
         ? 'mdc-slide mdc-slide-image'
         : 'mdc-slide mdc-slide-rich';
       const slideEl = viewport.createDiv({
-        cls: slideClasses,
+        cls: `${slideClasses} mdc-slide-render-host`,
         attr: {
           role: 'group',
           'aria-roledescription': 'slide',

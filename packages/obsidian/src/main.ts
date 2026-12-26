@@ -16,6 +16,14 @@ export default class MarkdownCarouselPlugin extends Plugin {
 
     // Zero-interference contract: register ONLY the `carousel` code block processor.
     this.registerMarkdownCodeBlockProcessor('carousel', (source, el, ctx) => {
+      // Recursion guard: if a slide contains a nested `carousel` fence, render it as
+      // a plain code block instead of spawning another CarouselRenderChild.
+      if (el.closest('.mdc-carousel, .mdc-slide-render-host')) {
+        const pre = el.createEl('pre');
+        pre.createEl('code', { cls: 'language-carousel', text: source });
+        return;
+      }
+
       const sectionInfo = ctx.getSectionInfo(el);
       const ordinal = sectionInfo ? sectionInfo.lineStart : 0;
       const child = new CarouselRenderChild(
