@@ -34,9 +34,26 @@ function getVaultBasePath(app: App): string | undefined {
 }
 
 interface ExternalBlobRequest {
-  placeholderId: string;
   fsPath: string;
   mimeType: string;
+  alt: string;
+}
+
+const TRANSPARENT_PIXEL_DATA_URI =
+  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+async function readExternalFile(fsPath: string): Promise<Uint8Array> {
+  const g = globalThis as unknown as {
+    require?: (id: string) => { promises?: { readFile: (p: string) => Promise<Uint8Array> } };
+  };
+  if (typeof g.require === 'function') {
+    const fsMod = g.require('fs');
+    if (fsMod?.promises?.readFile) {
+      return await fsMod.promises.readFile(fsPath);
+    }
+  }
+  const fsPromises = await import('node:fs/promises');
+  return await fsPromises.readFile(fsPath);
 }
 
 export class CarouselRenderChild extends MarkdownRenderChild {
@@ -314,8 +331,33 @@ export class CarouselRenderChild extends MarkdownRenderChild {
     this.renderedSlideIndices.add(idx);
 
     const vaultBasePath = getVaultBasePath(this.app);
+
+    // Fast & safe path for single-image external local slides:
+    // Read the file into a Blob URL and mount <img> directly without ever passing a
+    // `#fragment` placeholder to MarkdownRenderer (which Obsidian treats as a note embed!).
+    if (slide.isSingleImage && slide.imageTarget && slide.imageKind === 'markdown') {
+      const resolved = resolveObsidianImageTarget(slide.imageTarget, {
+        vaultBasePath,
+        isDesktopApp: Platform.isDesktopApp,
+        resolveExternalLocalImages: this.settings.resolveExternalLocalImages,
+      });
+
+      if (resolved.action === 'external-blob' && resolved.externalFsPath && resolved.mimeType) {
+        void this.renderSingleExternalImage(slideEl, idx, {
+          fsPath: resolved.externalFsPath,
+          mimeType: resolved.mimeType,
+          alt: slide.caption,
+        });
+        return;
+      }
+
+      if (resolved.action === 'skip') {
+        this.renderUnresolvedCard(slideEl, slide.imageTarget, 'External local image skipped (disabled or unsupported).');
+        return;
+      }
+    }
+
     const externalRequests: ExternalBlobRequest[] = [];
-    let placeholderCounter = 0;
 
     const preparedMd = rewriteMarkdownImageTargets(slide.content, (match) => {
       const resolved = resolveObsidianImageTarget(match.rawTarget, {
@@ -327,14 +369,13 @@ export class CarouselRenderChild extends MarkdownRenderChild {
         return resolved.vaultRelativePath;
       }
       if (resolved.action === 'external-blob' && resolved.externalFsPath && resolved.mimeType) {
-        placeholderCounter += 1;
-        const placeholderId = `mdc-ext-${this.ordinal}-${idx}-${placeholderCounter}`;
         externalRequests.push({
-          placeholderId,
           fsPath: resolved.externalFsPath,
           mimeType: resolved.mimeType,
+          alt: match.alt,
         });
-        return `#${placeholderId}`;
+        // Safe inert data URI (never triggers Obsidian internal note embeds).
+        return TRANSPARENT_PIXEL_DATA_URI;
       }
       return null;
     });
@@ -355,6 +396,56 @@ export class CarouselRenderChild extends MarkdownRenderChild {
     });
   }
 
+  private renderUnresolvedCard(slideEl: HTMLElement, filePath: string, hint?: string): void {
+    slideEl.empty();
+    const card = slideEl.createDiv({ cls: 'mdc-unresolved' });
+    card.createDiv({ cls: 'mdc-unresolved-title', text: 'Local image not found' });
+    card.createDiv({ cls: 'mdc-unresolved-path', text: filePath });
+    if (hint) {
+      card.createDiv({ cls: 'mdc-unresolved-hint', text: hint });
+    }
+  }
+
+  private async renderSingleExternalImage(
+    slideEl: HTMLElement,
+    idx: number,
+    req: ExternalBlobRequest,
+  ): Promise<void> {
+    if (!Platform.isDesktopApp) {
+      return;
+    }
+    try {
+      const buffer = await readExternalFile(req.fsPath);
+      if (this.disposed) {
+        return;
+      }
+      const blob = new Blob([buffer as BlobPart], { type: req.mimeType });
+      const objectUrl = URL.createObjectURL(blob);
+      this.blobUrls.push(objectUrl);
+
+      slideEl.empty();
+      const p = slideEl.createEl('p');
+      p.createEl('img', {
+        attr: {
+          src: objectUrl,
+          alt: req.alt,
+          decoding: 'async',
+        },
+      });
+      this.bindSlideImages(slideEl, idx);
+      if (idx === this.activeIndex) {
+        this.syncExpandVisibility();
+      }
+    } catch {
+      if (!this.disposed) {
+        this.renderUnresolvedCard(slideEl, req.fsPath, 'Verify the file path exists on disk.');
+        if (idx === this.activeIndex) {
+          this.syncExpandVisibility();
+        }
+      }
+    }
+  }
+
   private bindSlideImages(slideEl: HTMLElement, idx: number): void {
     if (!this.enableLightbox) {
       return;
@@ -373,24 +464,22 @@ export class CarouselRenderChild extends MarkdownRenderChild {
       return;
     }
 
-    let fsPromises: typeof import('node:fs/promises');
-    try {
-      fsPromises = await import('node:fs/promises');
-    } catch {
-      return;
-    }
+    const placeholders = Array.from(
+      slideEl.querySelectorAll<HTMLImageElement>(`img[src="${TRANSPARENT_PIXEL_DATA_URI}"]`),
+    );
 
-    for (const req of requests) {
-      if (this.disposed) {
+    for (let i = 0; i < requests.length; i += 1) {
+      const req = requests[i];
+      if (!req || this.disposed) {
         return;
       }
-      const img = slideEl.querySelector<HTMLImageElement>(`img[src="#${req.placeholderId}"]`);
+      const img = placeholders[i];
       try {
-        const buffer = await fsPromises.readFile(req.fsPath);
+        const buffer = await readExternalFile(req.fsPath);
         if (this.disposed) {
           return;
         }
-        const blob = new Blob([buffer], { type: req.mimeType });
+        const blob = new Blob([buffer as BlobPart], { type: req.mimeType });
         const objectUrl = URL.createObjectURL(blob);
         this.blobUrls.push(objectUrl);
         if (img) {
