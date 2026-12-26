@@ -45,7 +45,7 @@ jobs:
       vsix_name: ${{ steps.package.outputs.vsix_name }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Resolve release metadata
         id: meta
@@ -105,12 +105,10 @@ jobs:
           '
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 10
+        uses: pnpm/action-setup@v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -150,7 +148,7 @@ jobs:
           echo "vsix_name=${VSIX_NAME}" >> "$GITHUB_OUTPUT"
 
       - name: Upload release bundle artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-bundle-${{ steps.meta.outputs.version }}
           path: release-assets/
@@ -173,7 +171,7 @@ jobs:
           path: release-assets
 
       - name: Attest build provenance
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
             release-assets/*.vsix
@@ -213,7 +211,7 @@ jobs:
           path: release-assets
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
@@ -244,7 +242,7 @@ jobs:
           path: release-assets
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
