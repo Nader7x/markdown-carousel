@@ -6,6 +6,12 @@
 
 Render Antigravity-style fenced `carousel` Markdown blocks natively inside **VS Code's built-in Markdown Preview** and **Obsidian (Reading View & Live Preview)** — with **zero interference** to existing Markdown previews, themes, or plugins.
 
+## Screenshots
+
+| Liquid Glass Theme & Dot Hover Zoom | Fullscreen Lightbox |
+| :---: | :---: |
+| ![Markdown Carousel Liquid Glass Theme](./assets/screenshot-carousel.png) | ![Markdown Carousel Fullscreen Lightbox](./assets/screenshot-lightbox.png) |
+
 ## Why This Exists
 
 Tools like Antigravity generate rich visual gallery artifacts using fenced `carousel` blocks:

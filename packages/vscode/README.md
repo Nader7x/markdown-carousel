@@ -6,6 +6,14 @@
 
 Render Antigravity-style fenced `carousel` Markdown blocks natively inside **VS Code's built-in Markdown Preview** — with **zero interference** to existing previews, themes, or extensions.
 
+## Screenshots
+
+### Liquid Glass Theme & Dot Hover Zoom
+![Markdown Carousel Liquid Glass Theme](https://raw.githubusercontent.com/Nader7x/markdown-carousel/main/assets/screenshot-carousel.png)
+
+### Fullscreen Lightbox
+![Markdown Carousel Fullscreen Lightbox](https://raw.githubusercontent.com/Nader7x/markdown-carousel/main/assets/screenshot-lightbox.png)
+
 ## Features
 
 - **Zero Interference**: Uses only VS Code's official `markdown.markdownItPlugins`, `markdown.previewStyles`, and `markdown.previewScripts` contribution points. Never registers custom editors or touches non-`carousel` code fences (Mermaid, KaTeX, TypeScript, alerts, scroll-sync keep working unchanged).
