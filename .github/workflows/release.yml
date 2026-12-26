@@ -165,7 +165,7 @@ jobs:
       attestations: write
     steps:
       - name: Download release assets
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: release-bundle-${{ needs.build-and-validate.outputs.version }}
           path: release-assets
@@ -217,7 +217,7 @@ jobs:
       contents: read
     steps:
       - name: Download release assets
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: release-bundle-${{ needs.build-and-validate.outputs.version }}
           path: release-assets
@@ -252,7 +252,7 @@ jobs:
       contents: read
     steps:
       - name: Download release assets
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: release-bundle-${{ needs.build-and-validate.outputs.version }}
           path: release-assets
