@@ -4,6 +4,20 @@
 
 <h1 align="center">Markdown Carousel for VS Code</h1>
 
+<p align="center">
+  <a href="https://marketplace.visualstudio.com/items?itemName=nader7x.markdown-carousel"><img src="https://img.shields.io/visual-studio-marketplace/v/nader7x.markdown-carousel?label=VS%20Marketplace&color=007acc" alt="Visual Studio Marketplace Version" /></a>
+  <a href="https://marketplace.visualstudio.com/items?itemName=nader7x.markdown-carousel"><img src="https://img.shields.io/visual-studio-marketplace/i/nader7x.markdown-carousel?color=007acc" alt="VS Marketplace Installs" /></a>
+  <a href="https://open-vsx.org/extension/nader7x/markdown-carousel"><img src="https://img.shields.io/open-vsx/v/nader7x/markdown-carousel?label=Open%20VSX&color=a855f7" alt="Open VSX Version" /></a>
+  <a href="https://github.com/Nader7x/markdown-carousel/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Nader7x/markdown-carousel/ci.yml?branch=main&label=CI" alt="CI Status" /></a>
+  <a href="https://github.com/Nader7x/markdown-carousel/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Nader7x/markdown-carousel?color=64748b" alt="MIT License" /></a>
+</p>
+
+<p align="center">
+  <a href="https://marketplace.visualstudio.com/items?itemName=nader7x.markdown-carousel">VS Code Marketplace</a> ·
+  <a href="https://open-vsx.org/extension/nader7x/markdown-carousel">Open VSX (Cursor / Windsurf / VSCodium)</a> ·
+  <a href="https://github.com/Nader7x/markdown-carousel#obsidian">Also for Obsidian</a>
+</p>
+
 Render Antigravity-style fenced `carousel` Markdown blocks natively inside **VS Code's built-in Markdown Preview** — with **zero interference** to existing previews, themes, or extensions.
 
 ## Screenshots
