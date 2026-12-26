@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+out/
+build/
+*.tsbuildinfo
+
+# Packaging artifacts
+*.vsix
+packages/obsidian/main.js
+packages/obsidian/main.js.map
+
+# Test & coverage
+coverage/
+.vitest/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode-test/
+*.log

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="750" viewBox="0 0 1200 750">
+  <rect width="1200" height="750" fill="#111318"/>
+  <rect x="48" y="48" width="1104" height="654" fill="#181c24" stroke="#2d3340" stroke-width="2"/>
+  <text x="96" y="140" fill="#f8fafc" font-family="monospace" font-size="36" font-weight="700">SLIDE 01 — DESKTOP LANDSCAPE (1200x750)</text>
+  <text x="96" y="196" fill="#94a3b8" font-family="monospace" font-size="22">Markdown Carousel Fixture • Local Relative SVG Asset</text>
+  <rect x="96" y="250" width="480" height="360" fill="#0f172a" stroke="#334155" stroke-width="2"/>
+  <rect x="616" y="250" width="488" height="168" fill="#0f172a" stroke="#334155" stroke-width="2"/>
+  <rect x="616" y="442" width="488" height="168" fill="#0f172a" stroke="#10b981" stroke-width="2"/>
+  <text x="128" y="440" fill="#e2e8f0" font-family="monospace" font-size="24">Primary Viewport Canvas</text>
+  <text x="648" y="534" fill="#10b981" font-family="monospace" font-size="22">Status: PASS</text>
+</svg>
