@@ -1,0 +1,464 @@
+/* Markdown Carousel — Shared Scoped Design System
+ * Zero-interference contract: every selector is prefixed with `.mdc-` and
+ * scoped under `.mdc-carousel` or `.mdc-lightbox`. No global element rules.
+ */
+
+.mdc-carousel {
+  --mdc-bg: transparent;
+  --mdc-surface: rgba(128, 128, 128, 0.08);
+  --mdc-surface-hover: rgba(128, 128, 128, 0.16);
+  --mdc-border: rgba(128, 128, 128, 0.28);
+  --mdc-fg: inherit;
+  --mdc-fg-muted: rgba(128, 128, 128, 0.85);
+  --mdc-accent: #3b82f6;
+  --mdc-dot-inactive: rgba(128, 128, 128, 0.34);
+  --mdc-dot-hover: rgba(128, 128, 128, 0.65);
+  --mdc-radius: 8px;
+  --mdc-max-height: 72vh;
+  --mdc-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin: 1rem 0;
+  border: 1px solid var(--mdc-border);
+  border-radius: var(--mdc-radius);
+  background: var(--mdc-bg);
+  color: var(--mdc-fg);
+  outline: none;
+  overflow: hidden;
+}
+
+.mdc-carousel:focus-visible {
+  box-shadow: 0 0 0 2px var(--mdc-accent);
+}
+
+/* Header: Previous | Dots | Next */
+.mdc-carousel .mdc-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--mdc-border);
+  background: var(--mdc-surface);
+  user-select: none;
+}
+
+.mdc-carousel .mdc-nav-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-width: 78px;
+  height: 28px;
+  padding: 0 0.7rem;
+  border: 1px solid var(--mdc-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--mdc-fg);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+}
+
+.mdc-carousel .mdc-nav-btn:hover:not(:disabled) {
+  background: var(--mdc-surface-hover);
+  border-color: var(--mdc-dot-hover);
+}
+
+.mdc-carousel .mdc-nav-btn:focus-visible {
+  outline: 2px solid var(--mdc-accent);
+  outline-offset: 1px;
+}
+
+.mdc-carousel .mdc-nav-btn:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.mdc-carousel .mdc-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  padding: 2px 0;
+}
+
+.mdc-carousel .mdc-dot {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--mdc-dot-inactive);
+  cursor: pointer;
+  transition: width 160ms ease, background-color 160ms ease;
+}
+
+.mdc-carousel .mdc-dot:hover {
+  background: var(--mdc-dot-hover);
+}
+
+.mdc-carousel .mdc-dot:focus-visible {
+  outline: 2px solid var(--mdc-accent);
+  outline-offset: 2px;
+}
+
+.mdc-carousel .mdc-dot.mdc-dot-active,
+.mdc-carousel .mdc-dot[aria-current="true"] {
+  width: 20px;
+  background: var(--mdc-accent);
+}
+
+.mdc-carousel .mdc-dot-ellipsis {
+  flex: 0 0 auto;
+  font-size: 0.7rem;
+  line-height: 1;
+  color: var(--mdc-fg-muted);
+  padding: 0 2px;
+  user-select: none;
+}
+
+/* Viewport & Slides */
+.mdc-carousel .mdc-viewport {
+  position: relative;
+  padding: 0.75rem;
+  min-height: 3rem;
+}
+
+.mdc-carousel .mdc-slide {
+  display: block;
+}
+
+.mdc-carousel .mdc-slide[hidden] {
+  display: none !important;
+}
+
+.mdc-carousel .mdc-slide-image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mdc-carousel .mdc-slide-image p {
+  margin: 0;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.mdc-carousel .mdc-slide img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: var(--mdc-max-height, 72vh);
+  margin: 0 auto;
+  object-fit: contain;
+  border: 1px solid var(--mdc-border);
+  border-radius: 4px;
+  cursor: zoom-in;
+}
+
+.mdc-carousel .mdc-slide-rich > :first-child {
+  margin-top: 0;
+}
+
+.mdc-carousel .mdc-slide-rich > :last-child {
+  margin-bottom: 0;
+}
+
+.mdc-carousel .mdc-empty {
+  padding: 1.5rem 1rem;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--mdc-fg-muted);
+  font-style: italic;
+}
+
+/* Footer: Caption | Counter + Expand */
+.mdc-carousel .mdc-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 0.75rem;
+  border-top: 1px solid var(--mdc-border);
+  background: var(--mdc-surface);
+  font-size: 0.8125rem;
+  color: var(--mdc-fg-muted);
+}
+
+.mdc-carousel .mdc-caption {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  unicode-bidi: plaintext;
+}
+
+.mdc-carousel .mdc-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 0 0 auto;
+}
+
+.mdc-carousel .mdc-counter {
+  font-family: var(--mdc-font-mono);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mdc-carousel .mdc-expand-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--mdc-fg-muted);
+  font-size: 0.9rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.mdc-carousel .mdc-expand-btn:hover {
+  background: var(--mdc-surface-hover);
+  border-color: var(--mdc-border);
+  color: var(--mdc-fg);
+}
+
+.mdc-carousel .mdc-expand-btn:focus-visible {
+  outline: 2px solid var(--mdc-accent);
+  outline-offset: 1px;
+}
+
+/* Diagnostic card for unresolved local/external images */
+.mdc-carousel .mdc-unresolved {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 1.5rem 1rem;
+  margin: 0.25rem auto;
+  max-width: 100%;
+  border: 1px dashed var(--mdc-border);
+  border-radius: 6px;
+  background: var(--mdc-surface);
+  color: var(--mdc-fg-muted);
+  text-align: center;
+  font-size: 0.8125rem;
+}
+
+.mdc-carousel .mdc-unresolved-title {
+  font-weight: 600;
+  color: var(--mdc-fg);
+}
+
+.mdc-carousel .mdc-unresolved-path {
+  font-family: var(--mdc-font-mono);
+  font-size: 0.75rem;
+  word-break: break-all;
+  opacity: 0.9;
+}
+
+.mdc-carousel .mdc-unresolved-hint {
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+
+/* Print / PDF Export: expand every slide vertically */
+@media print {
+  .mdc-carousel .mdc-header,
+  .mdc-carousel .mdc-footer .mdc-expand-btn,
+  .mdc-carousel .mdc-footer .mdc-counter {
+    display: none !important;
+  }
+
+  .mdc-carousel {
+    border: none;
+    overflow: visible;
+  }
+
+  .mdc-carousel .mdc-slide,
+  .mdc-carousel .mdc-slide[hidden] {
+    display: block !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    margin-bottom: 1.25rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--mdc-border);
+  }
+
+  .mdc-carousel .mdc-slide[data-mdc-caption]::after {
+    content: attr(data-mdc-caption);
+    display: block;
+    margin-top: 0.4rem;
+    text-align: center;
+    font-size: 0.8125rem;
+    color: var(--mdc-fg-muted);
+  }
+
+  .mdc-carousel .mdc-slide img {
+    max-height: none;
+    cursor: default;
+  }
+}
+
+/* Lightbox Overlay */
+.mdc-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  background: rgba(12, 12, 14, 0.9);
+  color: #f3f4f6;
+  backdrop-filter: blur(4px);
+  outline: none;
+}
+
+.mdc-lightbox .mdc-lightbox-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 0.875rem;
+  user-select: none;
+}
+
+.mdc-lightbox .mdc-lightbox-caption {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  unicode-bidi: plaintext;
+}
+
+.mdc-lightbox .mdc-lightbox-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 0 0 auto;
+}
+
+.mdc-lightbox .mdc-lightbox-counter {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.75rem;
+  opacity: 0.8;
+  margin-right: 0.25rem;
+}
+
+.mdc-lightbox .mdc-lightbox-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 0.65rem;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f3f4f6;
+  font-family: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.mdc-lightbox .mdc-lightbox-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.mdc-lightbox .mdc-lightbox-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.mdc-lightbox .mdc-lightbox-stage {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+  padding: 1rem 3.5rem;
+}
+
+.mdc-lightbox .mdc-lightbox-img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 4px;
+  cursor: zoom-in;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+
+.mdc-lightbox.mdc-lightbox-zoomed .mdc-lightbox-stage {
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+.mdc-lightbox.mdc-lightbox-zoomed .mdc-lightbox-img {
+  max-width: none;
+  max-height: none;
+  width: auto;
+  height: auto;
+  cursor: zoom-out;
+  margin: auto;
+}
+
+.mdc-lightbox .mdc-lightbox-nav {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 999px;
+  font-size: 1.2rem;
+}
+
+.mdc-lightbox .mdc-lightbox-prev {
+  left: 0.85rem;
+}
+
+.mdc-lightbox .mdc-lightbox-next {
+  right: 0.85rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mdc-carousel .mdc-nav-btn,
+  .mdc-carousel .mdc-dot,
+  .mdc-carousel .mdc-expand-btn,
+  .mdc-lightbox .mdc-lightbox-btn {
+    transition: none !important;
+  }
+}

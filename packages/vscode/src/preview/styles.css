@@ -1,0 +1,14 @@
+@import "@markdown-carousel/core/styles/carousel.css";
+
+.mdc-carousel {
+  --mdc-bg: var(--vscode-editor-background, transparent);
+  --mdc-surface: var(--vscode-sideBar-background, rgba(128, 128, 128, 0.08));
+  --mdc-surface-hover: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.16));
+  --mdc-border: var(--vscode-panel-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.28)));
+  --mdc-fg: var(--vscode-editor-foreground, inherit);
+  --mdc-fg-muted: var(--vscode-descriptionForeground, rgba(128, 128, 128, 0.85));
+  --mdc-accent: var(--vscode-focusBorder, var(--vscode-textLink-foreground, #3b82f6));
+  --mdc-dot-inactive: color-mix(in srgb, var(--vscode-editor-foreground, #888) 30%, transparent);
+  --mdc-dot-hover: color-mix(in srgb, var(--vscode-editor-foreground, #888) 65%, transparent);
+  --mdc-font-mono: var(--vscode-editor-font-family, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+}

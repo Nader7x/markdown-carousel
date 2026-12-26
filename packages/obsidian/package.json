@@ -1,0 +1,19 @@
+{
+  "name": "@markdown-carousel/obsidian",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Obsidian plugin rendering fenced carousel Markdown blocks using native MarkdownRenderer",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "node esbuild.config.mjs",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@markdown-carousel/core": "workspace:*"
+  },
+  "devDependencies": {
+    "happy-dom": "^16.0.0",
+    "obsidian": "^1.7.2"
+  }
+}

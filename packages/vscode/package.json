@@ -1,0 +1,110 @@
+{
+  "name": "@markdown-carousel/vscode",
+  "displayName": "Markdown Carousel",
+  "description": "Render Antigravity-style fenced carousel Markdown blocks inside VS Code's built-in Markdown preview with zero interference.",
+  "version": "0.1.0",
+  "publisher": "nader7x",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Nader7x/markdown-carousel.git"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Visualization",
+    "Formatters",
+    "Other"
+  ],
+  "keywords": [
+    "markdown",
+    "carousel",
+    "slideshow",
+    "gallery",
+    "antigravity",
+    "preview"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Carousel rendering works in Restricted Mode, but reading external local image files outside the workspace is disabled until trusted."
+    }
+  },
+  "contributes": {
+    "markdown.markdownItPlugins": true,
+    "markdown.previewStyles": [
+      "./dist/preview.css"
+    ],
+    "markdown.previewScripts": [
+      "./dist/preview.js"
+    ],
+    "configuration": {
+      "title": "Markdown Carousel",
+      "properties": {
+        "markdownCarousel.loop": {
+          "type": "boolean",
+          "default": false,
+          "description": "Wrap around from the last slide to the first (and vice versa)."
+        },
+        "markdownCarousel.showCaptions": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show slide captions derived from image alt text or headings in the footer."
+        },
+        "markdownCarousel.showCounter": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the compact slide counter (e.g. 1 / 11) in the footer."
+        },
+        "markdownCarousel.enableLightbox": {
+          "type": "boolean",
+          "default": true,
+          "description": "Allow clicking images or the expand button to open a full-viewport lightbox."
+        },
+        "markdownCarousel.maxHeight": {
+          "type": "string",
+          "default": "72vh",
+          "description": "Maximum CSS height for slide images inside the carousel viewport."
+        },
+        "markdownCarousel.maxDots": {
+          "type": "number",
+          "default": 16,
+          "minimum": 3,
+          "maximum": 100,
+          "description": "Maximum number of pagination dots displayed before switching to a sliding window."
+        },
+        "markdownCarousel.resolveExternalLocalImages": {
+          "type": "boolean",
+          "default": true,
+          "description": "When the workspace is trusted, inline allowlisted local images located outside the workspace as data URIs."
+        },
+        "markdownCarousel.maxInlineImageSizeMB": {
+          "type": "number",
+          "default": 15,
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Maximum file size (in MB) allowed when inlining external local images."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "node esbuild.config.mjs",
+    "test": "vitest run",
+    "package": "node scripts/package-vsix.mjs"
+  },
+  "dependencies": {
+    "@markdown-carousel/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/markdown-it": "^14.1.2",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^3.2.2",
+    "happy-dom": "^16.0.0",
+    "markdown-it": "^14.1.0"
+  }
+}

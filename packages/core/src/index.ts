@@ -1,0 +1,35 @@
+export {
+  isCarouselFenceInfo,
+  parseCarouselInfo,
+  matchOpeningFence,
+  isClosingFence,
+  splitSlidesFenceAware,
+  detectSingleImage,
+  extractHeadingCaption,
+  parseCarouselSource,
+  type CarouselInfoFlags,
+  type ParsedSlide,
+  type ParsedCarousel,
+  type SingleImageInfo,
+} from './parser.js';
+
+export {
+  classifyPath,
+  normalizeToFsPath,
+  getFileExtension,
+  getImageMimeType,
+  isImageExtensionAllowed,
+  encodeRelativePathForMarkdown,
+  rewriteMarkdownImageTargets,
+  computeCarouselFingerprint,
+  type PathKind,
+  type MarkdownImageMatch,
+} from './paths.js';
+
+export {
+  clampIndex,
+  nextIndex,
+  prevIndex,
+  getDotWindow,
+  type DotWindow,
+} from './state.js';

@@ -1,0 +1,13 @@
+/* Obsidian Theme Token Mapping — Scoped strictly under .mdc-carousel */
+.mdc-carousel {
+  --mdc-bg: var(--background-primary, transparent);
+  --mdc-surface: var(--background-secondary, rgba(128, 128, 128, 0.08));
+  --mdc-surface-hover: var(--background-modifier-hover, rgba(128, 128, 128, 0.16));
+  --mdc-border: var(--background-modifier-border, rgba(128, 128, 128, 0.28));
+  --mdc-fg: var(--text-normal, inherit);
+  --mdc-fg-muted: var(--text-muted, rgba(128, 128, 128, 0.85));
+  --mdc-accent: var(--interactive-accent, #7c3aed);
+  --mdc-dot-inactive: color-mix(in srgb, var(--text-muted, #888) 35%, transparent);
+  --mdc-dot-hover: color-mix(in srgb, var(--text-normal, #888) 65%, transparent);
+  --mdc-font-mono: var(--font-monospace, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+}
