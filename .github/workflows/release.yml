@@ -202,7 +202,10 @@ jobs:
       needs.build-and-validate.outputs.dry_run != 'true' &&
       (github.event_name == 'push' || inputs.publish_vscode_marketplace == true)
     runs-on: ubuntu-latest
-    environment: vscode-marketplace
+    environment: production
+    permissions:
+      id-token: write
+      contents: read
     steps:
       - name: Download release assets
         uses: actions/download-artifact@v4
@@ -220,11 +223,12 @@ jobs:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
           VSIX_NAME: ${{ needs.build-and-validate.outputs.vsix_name }}
         run: |
-          if [ -z "$VSCE_PAT" ]; then
-            echo "::notice::VSCE_PAT secret is not configured — skipping Visual Studio Marketplace publish."
-            exit 0
+          if [ -n "$VSCE_PAT" ]; then
+            npx --yes @vscode/vsce publish --packagePath "release-assets/${VSIX_NAME}" -p "$VSCE_PAT"
+          else
+            # Trusted Publishing (OIDC via GitHub Actions environment: production)
+            npx --yes @vscode/vsce publish --packagePath "release-assets/${VSIX_NAME}"
           fi
-          npx --yes @vscode/vsce publish --packagePath "release-assets/${VSIX_NAME}" -p "$VSCE_PAT"
 
   publish-open-vsx:
     name: Publish to Open VSX Registry
