@@ -96,6 +96,8 @@ export function createCarouselMarkdownItPlugin(
       const showCaptions = parsed.flags.showCaptions ?? config.showCaptions;
       const showCounter = config.showCounter;
       const enableLightbox = config.enableLightbox;
+      const theme = parsed.flags.theme ?? config.theme ?? 'auto';
+      const themeAttr = theme && theme !== 'auto' ? ` data-mdc-theme="${escapeHtml(theme)}"` : '';
       const maxDots = Math.max(3, Math.trunc(config.maxDots || DEFAULT_CAROUSEL_CONFIG.maxDots));
       const maxHeight = sanitizeMaxHeight(config.maxHeight || DEFAULT_CAROUSEL_CONFIG.maxHeight);
       const dataLineAttr =
@@ -230,6 +232,7 @@ export function createCarouselMarkdownItPlugin(
         ` data-mdc-show-counter="${showCounter ? 'true' : 'false'}"`,
         ` data-mdc-enable-lightbox="${enableLightbox ? 'true' : 'false'}"`,
         ` data-mdc-max-dots="${maxDots}"`,
+        `${themeAttr}`,
         ` style="--mdc-max-height: ${escapeHtml(maxHeight)}"`,
         `${dataLineAttr}>`,
         headerHtml,

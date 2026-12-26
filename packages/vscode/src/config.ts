@@ -1,3 +1,5 @@
+import type { CarouselTheme } from '@markdown-carousel/core';
+
 export interface CarouselConfig {
   loop: boolean;
   showCaptions: boolean;
@@ -7,6 +9,7 @@ export interface CarouselConfig {
   maxDots: number;
   resolveExternalLocalImages: boolean;
   maxInlineImageSizeMB: number;
+  theme: CarouselTheme;
 }
 
 export const DEFAULT_CAROUSEL_CONFIG: CarouselConfig = {
@@ -18,4 +21,5 @@ export const DEFAULT_CAROUSEL_CONFIG: CarouselConfig = {
   maxDots: 16,
   resolveExternalLocalImages: true,
   maxInlineImageSizeMB: 15,
+  theme: 'auto',
 };

@@ -1,3 +1,14 @@
+export type CarouselTheme = 'auto' | 'minimal' | 'glass' | 'midnight' | 'warm' | 'contrast';
+
+export const CAROUSEL_THEMES: readonly CarouselTheme[] = [
+  'auto',
+  'minimal',
+  'glass',
+  'midnight',
+  'warm',
+  'contrast',
+] as const;
+
 export interface CarouselInfoFlags {
   /** Override loop setting if specified in the fence info string. */
   loop?: boolean;
@@ -5,6 +16,8 @@ export interface CarouselInfoFlags {
   showCaptions?: boolean;
   /** Optional 0-based initial slide index parsed from `start=N` (1-based in Markdown). */
   startIndex?: number;
+  /** Optional per-carousel theme override parsed from `theme=<name>`. */
+  theme?: CarouselTheme;
 }
 
 export interface ParsedSlide {
@@ -75,6 +88,11 @@ export function parseCarouselInfo(info?: string): CarouselInfoFlags {
       const parsed = Number.parseInt(lower.slice('start='.length), 10);
       if (Number.isFinite(parsed) && parsed >= 1) {
         flags.startIndex = parsed - 1;
+      }
+    } else if (lower.startsWith('theme=')) {
+      const themeCandidate = lower.slice('theme='.length) as CarouselTheme;
+      if ((CAROUSEL_THEMES as readonly string[]).includes(themeCandidate)) {
+        flags.theme = themeCandidate;
       }
     }
   }

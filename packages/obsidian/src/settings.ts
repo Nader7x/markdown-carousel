@@ -1,4 +1,5 @@
 import { App, PluginSettingTab, Setting } from 'obsidian';
+import type { CarouselTheme } from '@markdown-carousel/core';
 import type MarkdownCarouselPlugin from './main.js';
 
 export interface MarkdownCarouselSettings {
@@ -9,6 +10,7 @@ export interface MarkdownCarouselSettings {
   maxHeight: string;
   maxDots: number;
   resolveExternalLocalImages: boolean;
+  theme: CarouselTheme;
 }
 
 export const DEFAULT_SETTINGS: MarkdownCarouselSettings = {
@@ -19,6 +21,7 @@ export const DEFAULT_SETTINGS: MarkdownCarouselSettings = {
   maxHeight: '72vh',
   maxDots: 16,
   resolveExternalLocalImages: true,
+  theme: 'auto',
 };
 
 export class CarouselSettingTab extends PluginSettingTab {
@@ -99,6 +102,24 @@ export class CarouselSettingTab extends PluginSettingTab {
               this.plugin.settings.maxDots = parsed;
               await this.plugin.saveSettings();
             }
+          }),
+      );
+
+    new Setting(containerEl)
+      .setName('Preview theme')
+      .setDesc('Visual theme preset for carousel preview panes (overridable per block with theme=<name>).')
+      .addDropdown((dropdown) =>
+        dropdown
+          .addOption('auto', 'Auto (Follow Obsidian)')
+          .addOption('minimal', 'Minimal')
+          .addOption('glass', 'Glass')
+          .addOption('midnight', 'Midnight')
+          .addOption('warm', 'Warm Paper')
+          .addOption('contrast', 'High Contrast')
+          .setValue(this.plugin.settings.theme)
+          .onChange(async (value) => {
+            this.plugin.settings.theme = value as CarouselTheme;
+            await this.plugin.saveSettings();
           }),
       );
 

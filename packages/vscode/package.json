@@ -87,6 +87,27 @@
           "minimum": 1,
           "maximum": 100,
           "description": "Maximum file size (in MB) allowed when inlining external local images."
+        },
+        "markdownCarousel.theme": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "minimal",
+            "glass",
+            "midnight",
+            "warm",
+            "contrast"
+          ],
+          "enumDescriptions": [
+            "Automatically follow the active VS Code color theme.",
+            "Clean hairline borders and monochrome dots.",
+            "Frosted translucent glass controls and rounded corners.",
+            "Deep slate dark theme with sky-blue accent.",
+            "Soft paper/sepia tone with warm amber accent.",
+            "High-contrast black frame with crisp borders and gold accent."
+          ],
+          "default": "auto",
+          "description": "Visual theme preset for carousel preview panes. Can also be overridden per block with `carousel theme=<name>`."
         }
       }
     }

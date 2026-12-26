@@ -206,13 +206,24 @@ function openLightbox(
   activeLightbox = session;
   document.addEventListener('keydown', onKeyDown);
   overlay.addEventListener('click', onBackdropClick);
-  closeBtn.addEventListener('click', () => closeLightbox());
-  zoomBtn.addEventListener('click', toggleZoom);
-  imgEl.addEventListener('click', toggleZoom);
-  prevBtn.addEventListener('click', () => {
+  closeBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    closeLightbox();
+  });
+  zoomBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleZoom();
+  });
+  imgEl.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleZoom();
+  });
+  prevBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
     renderLightboxSlide(session, prevIndex(session.index, slides.length, loop));
   });
-  nextBtn.addEventListener('click', () => {
+  nextBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
     renderLightboxSlide(session, nextIndex(session.index, slides.length, loop));
   });
 
@@ -261,8 +272,7 @@ function attachImageErrorHandlers(slide: HTMLElement): void {
     return;
   }
 
-  const images = slide.querySelectorAll('img');
-  images.forEach((img) => {
+  slide.querySelectorAll('img').forEach((img) => {
     if (img.dataset.mdcErrorBound === 'true') {
       return;
     }
@@ -287,18 +297,9 @@ function preloadAdjacentSlides(slides: HTMLElement[], activeIdx: number): void {
   }
 }
 
-function bindCarousel(root: HTMLElement): void {
-  if (root.dataset.mdcBound === 'true') {
-    return;
-  }
-  root.dataset.mdcBound = 'true';
-
+function getCarouselMeta(root: HTMLElement) {
   const slides = Array.from(root.querySelectorAll<HTMLElement>('[data-mdc-slide]'));
   const total = slides.length;
-  if (total === 0) {
-    return;
-  }
-
   const carouselId = root.getAttribute('data-mdc-id') ?? '';
   const loop = root.getAttribute('data-mdc-loop') === 'true';
   const showCaptions = root.getAttribute('data-mdc-show-captions') !== 'false';
@@ -306,12 +307,33 @@ function bindCarousel(root: HTMLElement): void {
   const enableLightbox = root.getAttribute('data-mdc-enable-lightbox') !== 'false';
   const maxDots = Number.parseInt(root.getAttribute('data-mdc-max-dots') ?? '16', 10) || 16;
   const fallbackStart = Number.parseInt(root.getAttribute('data-mdc-initial-index') ?? '0', 10) || 0;
-
-  const savedIndex = carouselId && typeof slideState[carouselId] === 'number'
+  const saved = carouselId && typeof slideState[carouselId] === 'number'
     ? slideState[carouselId]
     : fallbackStart;
+  const activeIndex = clampIndex(saved, total);
+  return { slides, total, carouselId, loop, showCaptions, showCounter, enableLightbox, maxDots, activeIndex };
+}
 
-  let activeIndex = clampIndex(savedIndex, total);
+function applyCarouselSlide(root: HTMLElement, newIndex: number): void {
+  const meta = getCarouselMeta(root);
+  if (meta.total === 0) {
+    return;
+  }
+  const activeIndex = clampIndex(newIndex, meta.total);
+  if (meta.carouselId) {
+    slideState[meta.carouselId] = activeIndex;
+  }
+
+  meta.slides.forEach((slide, idx) => {
+    const isActive = idx === activeIndex;
+    slide.hidden = !isActive;
+    slide.setAttribute('data-active', isActive ? 'true' : 'false');
+  });
+
+  const activeSlide = meta.slides[activeIndex];
+  const hasImage = Boolean(
+    activeSlide?.querySelector('img') && !activeSlide?.querySelector('.mdc-unresolved'),
+  );
 
   const prevBtn = root.querySelector<HTMLButtonElement>('[data-mdc-prev]');
   const nextBtn = root.querySelector<HTMLButtonElement>('[data-mdc-next]');
@@ -320,11 +342,24 @@ function bindCarousel(root: HTMLElement): void {
   const counterEl = root.querySelector<HTMLElement>('[data-mdc-counter]');
   const expandBtn = root.querySelector<HTMLButtonElement>('[data-mdc-expand]');
 
-  const renderDots = (): void => {
-    if (!dotsContainer) {
-      return;
-    }
-    const dotWindow = getDotWindow(total, activeIndex, maxDots);
+  if (prevBtn) {
+    prevBtn.disabled = meta.total <= 1 || (!meta.loop && activeIndex === 0);
+  }
+  if (nextBtn) {
+    nextBtn.disabled = meta.total <= 1 || (!meta.loop && activeIndex === meta.total - 1);
+  }
+  if (captionEl && meta.showCaptions) {
+    captionEl.textContent = activeSlide?.getAttribute('data-mdc-caption') ?? '';
+  }
+  if (counterEl && meta.showCounter) {
+    counterEl.textContent = `${activeIndex + 1} / ${meta.total}`;
+  }
+  if (expandBtn) {
+    expandBtn.hidden = !meta.enableLightbox || !hasImage;
+  }
+
+  if (dotsContainer) {
+    const dotWindow = getDotWindow(meta.total, activeIndex, meta.maxDots);
     const frag = document.createDocumentFragment();
 
     if (dotWindow.hasLeadingOverflow) {
@@ -340,13 +375,12 @@ function bindCarousel(root: HTMLElement): void {
       dot.type = 'button';
       dot.className = dotIdx === activeIndex ? 'mdc-dot mdc-dot-active' : 'mdc-dot';
       dot.setAttribute('data-mdc-dot', String(dotIdx));
-      dot.setAttribute('aria-label', `Go to slide ${dotIdx + 1} of ${total}`);
-      const slideCaption = slides[dotIdx]?.getAttribute('data-mdc-caption') ?? '';
+      dot.setAttribute('aria-label', `Go to slide ${dotIdx + 1} of ${meta.total}`);
+      const slideCaption = meta.slides[dotIdx]?.getAttribute('data-mdc-caption') ?? '';
       dot.title = slideCaption ? `Slide ${dotIdx + 1}: ${slideCaption}` : `Slide ${dotIdx + 1}`;
       if (dotIdx === activeIndex) {
         dot.setAttribute('aria-current', 'true');
       }
-      dot.addEventListener('click', () => setSlide(dotIdx));
       frag.appendChild(dot);
     }
 
@@ -360,123 +394,144 @@ function bindCarousel(root: HTMLElement): void {
 
     dotsContainer.textContent = '';
     dotsContainer.appendChild(frag);
-  };
+  }
 
-  const setSlide = (newIndex: number): void => {
-    activeIndex = clampIndex(newIndex, total);
-    if (carouselId) {
-      slideState[carouselId] = activeIndex;
-    }
+  preloadAdjacentSlides(meta.slides, activeIndex);
+}
 
-    slides.forEach((slide, idx) => {
-      const isActive = idx === activeIndex;
-      slide.hidden = !isActive;
-      slide.setAttribute('data-active', isActive ? 'true' : 'false');
+function bindCarousel(root: HTMLElement): void {
+  const meta = getCarouselMeta(root);
+  if (meta.total === 0) {
+    return;
+  }
+
+  meta.slides.forEach((slide) => attachImageErrorHandlers(slide));
+
+  if (root.dataset.mdcKeyBound !== 'true') {
+    root.dataset.mdcKeyBound = 'true';
+    root.addEventListener('keydown', (event: KeyboardEvent) => {
+      if (activeLightbox) {
+        return;
+      }
+      const m = getCarouselMeta(root);
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        applyCarouselSlide(root, prevIndex(m.activeIndex, m.total, m.loop));
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        applyCarouselSlide(root, nextIndex(m.activeIndex, m.total, m.loop));
+      } else if (event.key === 'Home') {
+        event.preventDefault();
+        applyCarouselSlide(root, 0);
+      } else if (event.key === 'End') {
+        event.preventDefault();
+        applyCarouselSlide(root, m.total - 1);
+      } else if ((event.key === 'Enter' || event.key === ' ') && m.enableLightbox && event.target === root) {
+        event.preventDefault();
+        openLightbox(m.slides, m.activeIndex, m.loop, (idx) => applyCarouselSlide(root, idx));
+      }
+    });
+  }
+
+  const viewport = root.querySelector<HTMLElement>('.mdc-viewport');
+  if (viewport && viewport.dataset.mdcSwipeBound !== 'true') {
+    viewport.dataset.mdcSwipeBound = 'true';
+    let startX: number | null = null;
+    let startY: number | null = null;
+
+    viewport.addEventListener('pointerdown', (event: PointerEvent) => {
+      startX = event.clientX;
+      startY = event.clientY;
     });
 
-    const activeSlide = slides[activeIndex];
-    const hasImage = Boolean(activeSlide?.querySelector('img') && !activeSlide?.querySelector('.mdc-unresolved'));
-
-    if (prevBtn) {
-      prevBtn.disabled = total <= 1 || (!loop && activeIndex === 0);
-    }
-    if (nextBtn) {
-      nextBtn.disabled = total <= 1 || (!loop && activeIndex === total - 1);
-    }
-    if (captionEl && showCaptions) {
-      captionEl.textContent = activeSlide?.getAttribute('data-mdc-caption') ?? '';
-    }
-    if (counterEl && showCounter) {
-      counterEl.textContent = `${activeIndex + 1} / ${total}`;
-    }
-    if (expandBtn) {
-      expandBtn.hidden = !enableLightbox || !hasImage;
-    }
-
-    renderDots();
-    preloadAdjacentSlides(slides, activeIndex);
-  };
-
-  slides.forEach((slide, idx) => {
-    attachImageErrorHandlers(slide);
-    if (enableLightbox) {
-      slide.querySelectorAll('img').forEach((img) => {
-        img.addEventListener('click', (event) => {
-          if (slide.querySelector('.mdc-unresolved')) {
-            return;
-          }
-          event.stopPropagation();
-          openLightbox(slides, idx, loop, setSlide);
-        });
-      });
-    }
-  });
-
-  prevBtn?.addEventListener('click', () => {
-    setSlide(prevIndex(activeIndex, total, loop));
-  });
-
-  nextBtn?.addEventListener('click', () => {
-    setSlide(nextIndex(activeIndex, total, loop));
-  });
-
-  expandBtn?.addEventListener('click', () => {
-    openLightbox(slides, activeIndex, loop, setSlide);
-  });
-
-  // Keyboard navigation strictly scoped to this focused carousel container.
-  root.addEventListener('keydown', (event: KeyboardEvent) => {
-    if (activeLightbox) {
-      return;
-    }
-    if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      setSlide(prevIndex(activeIndex, total, loop));
-    } else if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      setSlide(nextIndex(activeIndex, total, loop));
-    } else if (event.key === 'Home') {
-      event.preventDefault();
-      setSlide(0);
-    } else if (event.key === 'End') {
-      event.preventDefault();
-      setSlide(total - 1);
-    } else if ((event.key === 'Enter' || event.key === ' ') && enableLightbox && event.target === root) {
-      event.preventDefault();
-      openLightbox(slides, activeIndex, loop, setSlide);
-    }
-  });
-
-  // Pointer/touch horizontal swipe (>= 40px horizontal, ignoring vertical scrolls).
-  let pointerStartX: number | null = null;
-  let pointerStartY: number | null = null;
-  const viewport = root.querySelector<HTMLElement>('.mdc-viewport');
-
-  viewport?.addEventListener('pointerdown', (event: PointerEvent) => {
-    pointerStartX = event.clientX;
-    pointerStartY = event.clientY;
-  });
-
-  viewport?.addEventListener('pointerup', (event: PointerEvent) => {
-    if (pointerStartX === null || pointerStartY === null) {
-      return;
-    }
-    const dx = event.clientX - pointerStartX;
-    const dy = event.clientY - pointerStartY;
-    pointerStartX = null;
-    pointerStartY = null;
-
-    if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-      if (dx < 0) {
-        setSlide(nextIndex(activeIndex, total, loop));
-      } else {
-        setSlide(prevIndex(activeIndex, total, loop));
+    viewport.addEventListener('pointerup', (event: PointerEvent) => {
+      if (startX === null || startY === null) {
+        return;
       }
-    }
-  });
+      const dx = event.clientX - startX;
+      const dy = event.clientY - startY;
+      startX = null;
+      startY = null;
 
-  setSlide(activeIndex);
+      if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        const m = getCarouselMeta(root);
+        applyCarouselSlide(root, dx < 0 ? nextIndex(m.activeIndex, m.total, m.loop) : prevIndex(m.activeIndex, m.total, m.loop));
+      }
+    });
+  }
+
+  if (root.dataset.mdcBound !== 'true') {
+    root.dataset.mdcBound = 'true';
+    applyCarouselSlide(root, meta.activeIndex);
+  }
 }
+
+// Delegated click handler strictly scoped to `[data-mdc-carousel]` elements.
+// Survives VS Code morphdom updates, async script loading order, and DOM re-renders.
+document.addEventListener('click', (event: MouseEvent) => {
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target) {
+    return;
+  }
+
+  const root = target.closest<HTMLElement>('[data-mdc-carousel]');
+  if (!root) {
+    return;
+  }
+
+  const meta = getCarouselMeta(root);
+  if (meta.total === 0) {
+    return;
+  }
+
+  if (target.closest('[data-mdc-prev]')) {
+    event.preventDefault();
+    event.stopPropagation();
+    applyCarouselSlide(root, prevIndex(meta.activeIndex, meta.total, meta.loop));
+    return;
+  }
+
+  if (target.closest('[data-mdc-next]')) {
+    event.preventDefault();
+    event.stopPropagation();
+    applyCarouselSlide(root, nextIndex(meta.activeIndex, meta.total, meta.loop));
+    return;
+  }
+
+  const dotBtn = target.closest<HTMLElement>('[data-mdc-dot]');
+  if (dotBtn) {
+    event.preventDefault();
+    event.stopPropagation();
+    const idx = Number.parseInt(dotBtn.getAttribute('data-mdc-dot') ?? '', 10);
+    if (Number.isFinite(idx)) {
+      applyCarouselSlide(root, idx);
+    }
+    return;
+  }
+
+  if (target.closest('[data-mdc-expand]')) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (meta.enableLightbox) {
+      openLightbox(meta.slides, meta.activeIndex, meta.loop, (idx) => applyCarouselSlide(root, idx));
+    }
+    return;
+  }
+
+  const img = target.closest<HTMLImageElement>('[data-mdc-slide] img');
+  if (img && meta.enableLightbox) {
+    const slide = img.closest<HTMLElement>('[data-mdc-slide]');
+    if (!slide || slide.querySelector('.mdc-unresolved')) {
+      return;
+    }
+    const idx = Number.parseInt(slide.getAttribute('data-mdc-slide') ?? '', 10);
+    if (Number.isFinite(idx)) {
+      event.preventDefault();
+      event.stopPropagation();
+      openLightbox(meta.slides, idx, meta.loop, (nextIdx) => applyCarouselSlide(root, nextIdx));
+    }
+  }
+});
 
 function hydrateAll(): void {
   document.querySelectorAll<HTMLElement>('[data-mdc-carousel]').forEach((el) => {
@@ -491,3 +546,19 @@ if (document.readyState === 'loading') {
 }
 
 window.addEventListener('vscode.markdown.updateContent', hydrateAll);
+
+if (typeof MutationObserver !== 'undefined') {
+  const observer = new MutationObserver(() => {
+    hydrateAll();
+  });
+  const startObserving = () => {
+    if (document.body) {
+      observer.observe(document.body, { childList: true, subtree: true });
+    }
+  };
+  if (document.body) {
+    startObserving();
+  } else {
+    document.addEventListener('DOMContentLoaded', startObserving, { once: true });
+  }
+}

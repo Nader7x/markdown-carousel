@@ -22,6 +22,7 @@ function readConfig(): CarouselConfig {
       'maxInlineImageSizeMB',
       DEFAULT_CAROUSEL_CONFIG.maxInlineImageSizeMB,
     ),
+    theme: cfg.get<CarouselConfig['theme']>('theme', DEFAULT_CAROUSEL_CONFIG.theme),
   };
 }
 

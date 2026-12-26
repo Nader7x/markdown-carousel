@@ -1,4 +1,5 @@
 export {
+  CAROUSEL_THEMES,
   isCarouselFenceInfo,
   parseCarouselInfo,
   matchOpeningFence,
@@ -7,6 +8,7 @@ export {
   detectSingleImage,
   extractHeadingCaption,
   parseCarouselSource,
+  type CarouselTheme,
   type CarouselInfoFlags,
   type ParsedSlide,
   type ParsedCarousel,
