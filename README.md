@@ -1,4 +1,8 @@
-# Markdown Carousel (VS Code + Obsidian)
+<p align="center">
+  <img src="./assets/logo.svg" alt="Markdown Carousel logo" width="96" height="96" />
+</p>
+
+<h1 align="center">Markdown Carousel (VS Code + Obsidian)</h1>
 
 Render Antigravity-style fenced `carousel` Markdown blocks natively inside **VS Code's built-in Markdown Preview** and **Obsidian (Reading View & Live Preview)** — with **zero interference** to existing Markdown previews, themes, or plugins.
 
