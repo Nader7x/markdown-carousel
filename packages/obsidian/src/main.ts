@@ -1,4 +1,5 @@
 import { Plugin } from 'obsidian';
+import type { CarouselTheme } from '@markdown-carousel/core';
 import { CarouselRenderChild } from './CarouselView.js';
 import {
   CarouselSettingTab,
@@ -50,5 +51,22 @@ export default class MarkdownCarouselPlugin extends Plugin {
 
   async saveSettings(): Promise<void> {
     await this.saveData(this.settings);
+  }
+
+  /**
+   * Immediately updates the theme of every mounted carousel across all open notes
+   * without requiring the user to reopen or reload the note.
+   */
+  applyThemeToOpenCarousels(theme: CarouselTheme): void {
+    document.querySelectorAll<HTMLElement>('[data-mdc-carousel]').forEach((el) => {
+      if (el.getAttribute('data-mdc-theme-override') === 'true') {
+        return;
+      }
+      if (theme === 'auto') {
+        el.removeAttribute('data-mdc-theme');
+      } else {
+        el.setAttribute('data-mdc-theme', theme);
+      }
+    });
   }
 }

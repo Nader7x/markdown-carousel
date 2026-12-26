@@ -11,3 +11,37 @@
   --mdc-dot-hover: color-mix(in srgb, var(--text-normal, #888) 65%, transparent);
   --mdc-font-mono: var(--font-monospace, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
 }
+
+/* Live interactive theme preview inside Obsidian Settings */
+.mdc-settings-preview-backdrop {
+  margin: 0.25rem 0 1.25rem;
+  padding: 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--background-modifier-border, rgba(128, 128, 128, 0.25));
+  background:
+    radial-gradient(circle at 18% 22%, rgba(56, 189, 248, 0.34), transparent 46%),
+    radial-gradient(circle at 82% 76%, rgba(168, 85, 247, 0.34), transparent 48%),
+    linear-gradient(135deg, rgba(15, 23, 42, 0.65), rgba(30, 41, 59, 0.45));
+}
+
+.mdc-settings-preview-card {
+  margin: 0;
+}
+
+.mdc-settings-preview-slide {
+  padding: 1.4rem 1rem;
+  text-align: center;
+  border-radius: 6px;
+}
+
+.mdc-settings-preview-title {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+.mdc-settings-preview-sub {
+  font-size: 0.78rem;
+  opacity: 0.78;
+  font-family: var(--mdc-font-mono);
+}

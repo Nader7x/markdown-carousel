@@ -24,6 +24,27 @@ export const DEFAULT_SETTINGS: MarkdownCarouselSettings = {
   theme: 'auto',
 };
 
+const THEME_LABELS: Record<CarouselTheme, string> = {
+  auto: 'Auto (Follow Obsidian)',
+  minimal: 'Minimal',
+  glass: 'Frosted Glass',
+  'liquid-glass': 'Liquid Glass',
+  'dimmed-glass': 'Dimmed Glass',
+  midnight: 'Midnight Slate',
+  aurora: 'Aurora',
+  sunset: 'Sunset Dusk',
+  forest: 'Deep Forest',
+  warm: 'Warm Paper',
+  nord: 'Nord Frost',
+  contrast: 'High Contrast',
+};
+
+const PREVIEW_CAPTIONS = [
+  '01 — Live Theme Preview (Hover the dots!)',
+  '02 — Translucent Blur & Specular Controls',
+  '03 — Instant Switch Across Open Notes',
+];
+
 export class CarouselSettingTab extends PluginSettingTab {
   constructor(
     app: App,
@@ -32,9 +53,119 @@ export class CarouselSettingTab extends PluginSettingTab {
     super(app, plugin);
   }
 
+  private renderThemePreview(parent: HTMLElement, initialTheme: CarouselTheme): (theme: CarouselTheme) => void {
+    const backdrop = parent.createDiv({ cls: 'mdc-settings-preview-backdrop' });
+    const card = backdrop.createDiv({
+      cls: 'mdc-carousel mdc-settings-preview-card',
+      attr: { 'data-mdc-theme-override': 'true' },
+    });
+
+    const applyCardTheme = (theme: CarouselTheme): void => {
+      if (theme === 'auto') {
+        card.removeAttribute('data-mdc-theme');
+      } else {
+        card.setAttribute('data-mdc-theme', theme);
+      }
+    };
+    applyCardTheme(initialTheme);
+
+    let idx = 0;
+    const header = card.createDiv({ cls: 'mdc-header' });
+    const prevBtn = header.createEl('button', {
+      cls: 'mdc-nav-btn',
+      text: 'Previous',
+      attr: { type: 'button' },
+    });
+    const dotsWrap = header.createDiv({ cls: 'mdc-dots' });
+    const nextBtn = header.createEl('button', {
+      cls: 'mdc-nav-btn',
+      text: 'Next',
+      attr: { type: 'button' },
+    });
+
+    const viewport = card.createDiv({ cls: 'mdc-viewport' });
+    const sample = viewport.createDiv({ cls: 'mdc-settings-preview-slide' });
+    const sampleTitle = sample.createDiv({ cls: 'mdc-settings-preview-title' });
+    const sampleSub = sample.createDiv({ cls: 'mdc-settings-preview-sub' });
+
+    const footer = card.createDiv({ cls: 'mdc-footer' });
+    const captionEl = footer.createSpan({ cls: 'mdc-caption' });
+    const meta = footer.createDiv({ cls: 'mdc-meta' });
+    const counterEl = meta.createSpan({ cls: 'mdc-counter' });
+    meta.createEl('button', {
+      cls: 'mdc-expand-btn',
+      text: '⤢',
+      attr: { type: 'button', title: 'Preview expand icon' },
+    });
+
+    const dotBtns: HTMLButtonElement[] = PREVIEW_CAPTIONS.map((_, dotIdx) => {
+      const btn = dotsWrap.createEl('button', {
+        cls: 'mdc-dot',
+        attr: { type: 'button', 'aria-label': `Preview slide ${dotIdx + 1}` },
+      });
+      btn.addEventListener('click', () => {
+        idx = dotIdx;
+        sync();
+      });
+      return btn;
+    });
+
+    const sync = (): void => {
+      prevBtn.disabled = idx === 0;
+      nextBtn.disabled = idx === PREVIEW_CAPTIONS.length - 1;
+      captionEl.textContent = PREVIEW_CAPTIONS[idx] ?? '';
+      counterEl.textContent = `${idx + 1} / ${PREVIEW_CAPTIONS.length}`;
+      sampleTitle.textContent = THEME_LABELS[this.plugin.settings.theme] ?? this.plugin.settings.theme;
+      sampleSub.textContent = `theme=${this.plugin.settings.theme} · Try hovering dots or clicking Next`;
+      dotBtns.forEach((btn, dotIdx) => {
+        btn.classList.toggle('mdc-dot-active', dotIdx === idx);
+      });
+    };
+
+    prevBtn.addEventListener('click', () => {
+      if (idx > 0) {
+        idx -= 1;
+        sync();
+      }
+    });
+    nextBtn.addEventListener('click', () => {
+      if (idx < PREVIEW_CAPTIONS.length - 1) {
+        idx += 1;
+        sync();
+      }
+    });
+
+    sync();
+
+    return (theme: CarouselTheme) => {
+      applyCardTheme(theme);
+      sync();
+    };
+  }
+
   override display(): void {
     const { containerEl } = this;
     containerEl.empty();
+
+    let updatePreview: (theme: CarouselTheme) => void = () => {};
+
+    new Setting(containerEl)
+      .setName('Preview theme')
+      .setDesc('Applies immediately to all open notes (overridable per block with theme=<name>).')
+      .addDropdown((dropdown) => {
+        (Object.keys(THEME_LABELS) as CarouselTheme[]).forEach((key) => {
+          dropdown.addOption(key, THEME_LABELS[key]);
+        });
+        dropdown.setValue(this.plugin.settings.theme).onChange(async (value) => {
+          const nextTheme = value as CarouselTheme;
+          this.plugin.settings.theme = nextTheme;
+          this.plugin.applyThemeToOpenCarousels(nextTheme);
+          updatePreview(nextTheme);
+          await this.plugin.saveSettings();
+        });
+      });
+
+    updatePreview = this.renderThemePreview(containerEl, this.plugin.settings.theme);
 
     new Setting(containerEl)
       .setName('Loop slides')
@@ -102,24 +233,6 @@ export class CarouselSettingTab extends PluginSettingTab {
               this.plugin.settings.maxDots = parsed;
               await this.plugin.saveSettings();
             }
-          }),
-      );
-
-    new Setting(containerEl)
-      .setName('Preview theme')
-      .setDesc('Visual theme preset for carousel preview panes (overridable per block with theme=<name>).')
-      .addDropdown((dropdown) =>
-        dropdown
-          .addOption('auto', 'Auto (Follow Obsidian)')
-          .addOption('minimal', 'Minimal')
-          .addOption('glass', 'Glass')
-          .addOption('midnight', 'Midnight')
-          .addOption('warm', 'Warm Paper')
-          .addOption('contrast', 'High Contrast')
-          .setValue(this.plugin.settings.theme)
-          .onChange(async (value) => {
-            this.plugin.settings.theme = value as CarouselTheme;
-            await this.plugin.saveSettings();
           }),
       );
 

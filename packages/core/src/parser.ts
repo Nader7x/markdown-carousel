@@ -1,11 +1,29 @@
-export type CarouselTheme = 'auto' | 'minimal' | 'glass' | 'midnight' | 'warm' | 'contrast';
+export type CarouselTheme =
+  | 'auto'
+  | 'minimal'
+  | 'glass'
+  | 'liquid-glass'
+  | 'dimmed-glass'
+  | 'midnight'
+  | 'aurora'
+  | 'sunset'
+  | 'forest'
+  | 'warm'
+  | 'nord'
+  | 'contrast';
 
 export const CAROUSEL_THEMES: readonly CarouselTheme[] = [
   'auto',
   'minimal',
   'glass',
+  'liquid-glass',
+  'dimmed-glass',
   'midnight',
+  'aurora',
+  'sunset',
+  'forest',
   'warm',
+  'nord',
   'contrast',
 ] as const;
 

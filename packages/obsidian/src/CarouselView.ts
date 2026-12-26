@@ -68,6 +68,7 @@ export class CarouselRenderChild extends MarkdownRenderChild {
   private readonly enableLightbox: boolean;
   private readonly maxDots: number;
   private readonly theme: string;
+  private readonly hasThemeOverride: boolean;
   private readonly carouselKey: string;
 
   private activeIndex = 0;
@@ -104,6 +105,7 @@ export class CarouselRenderChild extends MarkdownRenderChild {
     this.showCounter = settings.showCounter;
     this.enableLightbox = settings.enableLightbox;
     this.maxDots = Math.max(3, Math.trunc(settings.maxDots || 16));
+    this.hasThemeOverride = Boolean(parsed.flags.theme);
     this.theme = parsed.flags.theme ?? settings.theme ?? 'auto';
 
     const fingerprint = computeCarouselFingerprint(source, ordinal);
@@ -137,6 +139,11 @@ export class CarouselRenderChild extends MarkdownRenderChild {
     root.setAttribute('data-mdc-carousel', '');
     root.setAttribute('data-mdc-id', this.carouselKey);
     root.setAttribute('data-mdc-slide-count', String(this.slides.length));
+    if (this.hasThemeOverride) {
+      root.setAttribute('data-mdc-theme-override', 'true');
+    } else {
+      root.removeAttribute('data-mdc-theme-override');
+    }
     if (this.theme && this.theme !== 'auto') {
       root.setAttribute('data-mdc-theme', this.theme);
     } else {
