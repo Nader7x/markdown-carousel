@@ -185,15 +185,24 @@ jobs:
           VERSION: ${{ needs.build-and-validate.outputs.version }}
           VSIX_NAME: ${{ needs.build-and-validate.outputs.vsix_name }}
         run: |
-          gh release create "$VERSION" \
-            --repo "${{ github.repository }}" \
-            --title "$VERSION" \
-            --generate-notes \
-            "release-assets/${VSIX_NAME}" \
-            "release-assets/main.js" \
-            "release-assets/manifest.json" \
-            "release-assets/styles.css" \
-            "release-assets/SHA256SUMS.txt"
+          if gh release view "$VERSION" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$VERSION" --repo "${{ github.repository }}" --clobber \
+              "release-assets/${VSIX_NAME}" \
+              "release-assets/main.js" \
+              "release-assets/manifest.json" \
+              "release-assets/styles.css" \
+              "release-assets/SHA256SUMS.txt"
+          else
+            gh release create "$VERSION" \
+              --repo "${{ github.repository }}" \
+              --title "$VERSION" \
+              --generate-notes \
+              "release-assets/${VSIX_NAME}" \
+              "release-assets/main.js" \
+              "release-assets/manifest.json" \
+              "release-assets/styles.css" \
+              "release-assets/SHA256SUMS.txt"
+          fi
 
   publish-vscode-marketplace:
     name: Publish to Visual Studio Marketplace
@@ -227,7 +236,7 @@ jobs:
             npx --yes @vscode/vsce publish --packagePath "release-assets/${VSIX_NAME}" -p "$VSCE_PAT"
           else
             # Trusted Publishing (OIDC via GitHub Actions environment: production)
-            npx --yes @vscode/vsce publish --packagePath "release-assets/${VSIX_NAME}"
+            npx --yes @vscode/vsce publish --oidc --packagePath "release-assets/${VSIX_NAME}"
           fi
 
   publish-open-vsx:
