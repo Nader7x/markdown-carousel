@@ -1,4 +1,15 @@
-import { clampIndex, getDotWindow, nextIndex, prevIndex } from '@markdown-carousel/core';
+import {
+  attachScopedKeyboardHandler,
+  attachSwipeHandler,
+  clampIndex,
+  nextIndex,
+  openCarouselLightbox,
+  preloadAdjacentSlides,
+  prevIndex,
+  renderPaginationDots,
+  renderUnresolvedCard,
+  type LightboxHandle,
+} from '@markdown-carousel/core';
 
 interface WindowWithMdcState extends Window {
   __mdcSlideState?: Record<string, number>;
@@ -10,257 +21,24 @@ if (!win.__mdcSlideState) {
 }
 const slideState: Record<string, number> = win.__mdcSlideState;
 
-interface UnresolvedMeta {
-  title: string;
-  hint: string;
-}
+let activeLightbox: LightboxHandle | null = null;
 
-const UNRESOLVED_MESSAGES: Record<string, UnresolvedMeta> = {
-  missing: {
-    title: 'Local image not found',
-    hint: 'Verify the file path exists on disk.',
-  },
-  untrusted: {
-    title: 'External local image blocked in Restricted Mode',
-    hint: 'Trust this workspace to allow reading images outside the workspace folder.',
-  },
-  disabled: {
-    title: 'External local image resolution disabled',
-    hint: 'Enable markdownCarousel.resolveExternalLocalImages to inline external local images.',
-  },
-  'too-large': {
-    title: 'Image exceeds inline size limit',
-    hint: 'Increase markdownCarousel.maxInlineImageSizeMB or move the file inside the workspace.',
-  },
-  unsupported: {
-    title: 'Unsupported local image type',
-    hint: 'Allowed types: .png, .jpg, .jpeg, .webp, .gif, .svg, .avif.',
-  },
-};
-
-interface LightboxSession {
-  overlay: HTMLElement;
-  imgEl: HTMLImageElement;
-  captionEl: HTMLElement;
-  counterEl: HTMLElement;
-  prevBtn: HTMLButtonElement;
-  nextBtn: HTMLButtonElement;
-  zoomBtn: HTMLButtonElement;
-  slides: HTMLElement[];
-  index: number;
-  loop: boolean;
-  zoomed: boolean;
-  onSync: (newIndex: number) => void;
-  cleanup: () => void;
-}
-
-let activeLightbox: LightboxSession | null = null;
-
-function closeLightbox(): void {
-  if (!activeLightbox) {
-    return;
-  }
-  activeLightbox.cleanup();
-  activeLightbox.overlay.remove();
-  activeLightbox = null;
-}
-
-function renderLightboxSlide(session: LightboxSession, newIndex: number): void {
-  const total = session.slides.length;
-  session.index = clampIndex(newIndex, total);
-  const slide = session.slides[session.index];
-  const img = slide?.querySelector('img');
-  if (img) {
-    session.imgEl.src = img.currentSrc || img.src;
-    session.imgEl.alt = img.alt || '';
-  }
-  const caption = slide?.getAttribute('data-mdc-caption') ?? img?.alt ?? '';
-  session.captionEl.textContent = caption;
-  session.counterEl.textContent = `${session.index + 1} / ${total}`;
-  session.prevBtn.disabled = total <= 1 || (!session.loop && session.index === 0);
-  session.nextBtn.disabled = total <= 1 || (!session.loop && session.index === total - 1);
-  session.onSync(session.index);
-}
-
-function openLightbox(
+function openLightboxForCarousel(
   slides: HTMLElement[],
   startIndex: number,
   loop: boolean,
   onSync: (newIndex: number) => void,
 ): void {
-  closeLightbox();
-
-  const startSlide = slides[startIndex];
-  const startImg = startSlide?.querySelector('img');
-  if (!startImg) {
-    return;
-  }
-
-  const overlay = document.createElement('div');
-  overlay.className = 'mdc-lightbox';
-  overlay.setAttribute('role', 'dialog');
-  overlay.setAttribute('aria-modal', 'true');
-  overlay.setAttribute('aria-label', 'Image lightbox');
-  overlay.tabIndex = -1;
-
-  const bar = document.createElement('div');
-  bar.className = 'mdc-lightbox-bar';
-
-  const captionEl = document.createElement('span');
-  captionEl.className = 'mdc-lightbox-caption';
-  captionEl.dir = 'auto';
-
-  const actions = document.createElement('div');
-  actions.className = 'mdc-lightbox-actions';
-
-  const counterEl = document.createElement('span');
-  counterEl.className = 'mdc-lightbox-counter';
-
-  const zoomBtn = document.createElement('button');
-  zoomBtn.type = 'button';
-  zoomBtn.className = 'mdc-lightbox-btn';
-  zoomBtn.textContent = '100%';
-  zoomBtn.title = 'Toggle fit / actual size zoom';
-
-  const closeBtn = document.createElement('button');
-  closeBtn.type = 'button';
-  closeBtn.className = 'mdc-lightbox-btn';
-  closeBtn.textContent = 'Close';
-  closeBtn.setAttribute('aria-label', 'Close lightbox');
-
-  actions.append(counterEl, zoomBtn, closeBtn);
-  bar.append(captionEl, actions);
-
-  const stage = document.createElement('div');
-  stage.className = 'mdc-lightbox-stage';
-
-  const imgEl = document.createElement('img');
-  imgEl.className = 'mdc-lightbox-img';
-  stage.appendChild(imgEl);
-
-  const prevBtn = document.createElement('button');
-  prevBtn.type = 'button';
-  prevBtn.className = 'mdc-lightbox-btn mdc-lightbox-nav mdc-lightbox-prev';
-  prevBtn.textContent = '‹';
-  prevBtn.setAttribute('aria-label', 'Previous image');
-
-  const nextBtn = document.createElement('button');
-  nextBtn.type = 'button';
-  nextBtn.className = 'mdc-lightbox-btn mdc-lightbox-nav mdc-lightbox-next';
-  nextBtn.textContent = '›';
-  nextBtn.setAttribute('aria-label', 'Next image');
-
-  overlay.append(bar, stage, prevBtn, nextBtn);
-  document.body.appendChild(overlay);
-
-  const toggleZoom = (): void => {
-    if (!activeLightbox) {
-      return;
-    }
-    activeLightbox.zoomed = !activeLightbox.zoomed;
-    overlay.classList.toggle('mdc-lightbox-zoomed', activeLightbox.zoomed);
-    zoomBtn.textContent = activeLightbox.zoomed ? 'Fit' : '100%';
-  };
-
-  const onKeyDown = (event: KeyboardEvent): void => {
-    if (!activeLightbox) {
-      return;
-    }
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      closeLightbox();
-    } else if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      renderLightboxSlide(activeLightbox, prevIndex(activeLightbox.index, slides.length, loop));
-    } else if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      renderLightboxSlide(activeLightbox, nextIndex(activeLightbox.index, slides.length, loop));
-    }
-  };
-
-  const onBackdropClick = (event: MouseEvent): void => {
-    if (event.target === stage || event.target === overlay) {
-      closeLightbox();
-    }
-  };
-
-  const session: LightboxSession = {
-    overlay,
-    imgEl,
-    captionEl,
-    counterEl,
-    prevBtn,
-    nextBtn,
-    zoomBtn,
+  activeLightbox?.close();
+  activeLightbox = openCarouselLightbox({
     slides,
-    index: startIndex,
+    startIndex,
     loop,
-    zoomed: false,
     onSync,
-    cleanup: () => {
-      document.removeEventListener('keydown', onKeyDown);
-      overlay.removeEventListener('click', onBackdropClick);
+    onClose: () => {
+      activeLightbox = null;
     },
-  };
-
-  activeLightbox = session;
-  document.addEventListener('keydown', onKeyDown);
-  overlay.addEventListener('click', onBackdropClick);
-  closeBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    closeLightbox();
   });
-  zoomBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    toggleZoom();
-  });
-  imgEl.addEventListener('click', (e) => {
-    e.stopPropagation();
-    toggleZoom();
-  });
-  prevBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    renderLightboxSlide(session, prevIndex(session.index, slides.length, loop));
-  });
-  nextBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    renderLightboxSlide(session, nextIndex(session.index, slides.length, loop));
-  });
-
-  renderLightboxSlide(session, startIndex);
-  overlay.focus();
-}
-
-function renderUnresolvedCard(slide: HTMLElement, reason: string, originalSrc: string): void {
-  if (slide.querySelector('.mdc-unresolved')) {
-    return;
-  }
-  const meta = UNRESOLVED_MESSAGES[reason] ?? {
-    title: 'Unable to load image',
-    hint: 'Check that the image path is valid and accessible.',
-  };
-
-  const card = document.createElement('div');
-  card.className = 'mdc-unresolved';
-
-  const title = document.createElement('div');
-  title.className = 'mdc-unresolved-title';
-  title.textContent = meta.title;
-
-  const pathEl = document.createElement('div');
-  pathEl.className = 'mdc-unresolved-path';
-  pathEl.textContent = originalSrc;
-
-  const hint = document.createElement('div');
-  hint.className = 'mdc-unresolved-hint';
-  hint.textContent = meta.hint;
-
-  card.append(title, pathEl, hint);
-  const existingImg = slide.querySelector('img');
-  if (existingImg) {
-    existingImg.classList.add('mdc-hidden-img');
-  }
-  slide.appendChild(card);
 }
 
 function attachImageErrorHandlers(slide: HTMLElement): void {
@@ -278,23 +56,9 @@ function attachImageErrorHandlers(slide: HTMLElement): void {
     }
     img.dataset.mdcErrorBound = 'true';
     img.addEventListener('error', () => {
-      const src = img.getAttribute('src') ?? '';
-      renderUnresolvedCard(slide, 'missing', src);
+      renderUnresolvedCard(slide, 'missing', img.getAttribute('src') ?? '');
     });
   });
-}
-
-function preloadAdjacentSlides(slides: HTMLElement[], activeIdx: number): void {
-  const toPreload = [activeIdx - 1, activeIdx, activeIdx + 1];
-  for (const idx of toPreload) {
-    const slide = slides[idx];
-    if (!slide) {
-      continue;
-    }
-    slide.querySelectorAll('img[loading="lazy"]').forEach((img) => {
-      img.setAttribute('loading', 'eager');
-    });
-  }
 }
 
 function getCarouselMeta(root: HTMLElement) {
@@ -307,11 +71,22 @@ function getCarouselMeta(root: HTMLElement) {
   const enableLightbox = root.getAttribute('data-mdc-enable-lightbox') !== 'false';
   const maxDots = Number.parseInt(root.getAttribute('data-mdc-max-dots') ?? '16', 10) || 16;
   const fallbackStart = Number.parseInt(root.getAttribute('data-mdc-initial-index') ?? '0', 10) || 0;
-  const saved = carouselId && typeof slideState[carouselId] === 'number'
-    ? slideState[carouselId]
-    : fallbackStart;
+  const saved =
+    carouselId && typeof slideState[carouselId] === 'number'
+      ? slideState[carouselId]
+      : fallbackStart;
   const activeIndex = clampIndex(saved, total);
-  return { slides, total, carouselId, loop, showCaptions, showCounter, enableLightbox, maxDots, activeIndex };
+  return {
+    slides,
+    total,
+    carouselId,
+    loop,
+    showCaptions,
+    showCounter,
+    enableLightbox,
+    maxDots,
+    activeIndex,
+  };
 }
 
 function applyCarouselSlide(root: HTMLElement, newIndex: number): void {
@@ -319,6 +94,7 @@ function applyCarouselSlide(root: HTMLElement, newIndex: number): void {
   if (meta.total === 0) {
     return;
   }
+
   const activeIndex = clampIndex(newIndex, meta.total);
   if (meta.carouselId) {
     slideState[meta.carouselId] = activeIndex;
@@ -357,43 +133,14 @@ function applyCarouselSlide(root: HTMLElement, newIndex: number): void {
   if (expandBtn) {
     expandBtn.hidden = !meta.enableLightbox || !hasImage;
   }
-
   if (dotsContainer) {
-    const dotWindow = getDotWindow(meta.total, activeIndex, meta.maxDots);
-    const frag = document.createDocumentFragment();
-
-    if (dotWindow.hasLeadingOverflow) {
-      const lead = document.createElement('span');
-      lead.className = 'mdc-dot-ellipsis';
-      lead.setAttribute('aria-hidden', 'true');
-      lead.textContent = '…';
-      frag.appendChild(lead);
-    }
-
-    for (const dotIdx of dotWindow.indices) {
-      const dot = document.createElement('button');
-      dot.type = 'button';
-      dot.className = dotIdx === activeIndex ? 'mdc-dot mdc-dot-active' : 'mdc-dot';
-      dot.setAttribute('data-mdc-dot', String(dotIdx));
-      dot.setAttribute('aria-label', `Go to slide ${dotIdx + 1} of ${meta.total}`);
-      const slideCaption = meta.slides[dotIdx]?.getAttribute('data-mdc-caption') ?? '';
-      dot.title = slideCaption ? `Slide ${dotIdx + 1}: ${slideCaption}` : `Slide ${dotIdx + 1}`;
-      if (dotIdx === activeIndex) {
-        dot.setAttribute('aria-current', 'true');
-      }
-      frag.appendChild(dot);
-    }
-
-    if (dotWindow.hasTrailingOverflow) {
-      const trail = document.createElement('span');
-      trail.className = 'mdc-dot-ellipsis';
-      trail.setAttribute('aria-hidden', 'true');
-      trail.textContent = '…';
-      frag.appendChild(trail);
-    }
-
-    dotsContainer.textContent = '';
-    dotsContainer.appendChild(frag);
+    renderPaginationDots(
+      dotsContainer,
+      meta.total,
+      activeIndex,
+      meta.maxDots,
+      (idx) => meta.slides[idx]?.getAttribute('data-mdc-caption') ?? '',
+    );
   }
 
   preloadAdjacentSlides(meta.slides, activeIndex);
@@ -405,59 +152,52 @@ function bindCarousel(root: HTMLElement): void {
     return;
   }
 
-  meta.slides.forEach((slide) => attachImageErrorHandlers(slide));
+  meta.slides.forEach((slide) => {
+    attachImageErrorHandlers(slide);
+  });
 
   if (root.dataset.mdcKeyBound !== 'true') {
     root.dataset.mdcKeyBound = 'true';
-    root.addEventListener('keydown', (event: KeyboardEvent) => {
-      if (activeLightbox) {
-        return;
-      }
-      const m = getCarouselMeta(root);
-      if (event.key === 'ArrowLeft') {
-        event.preventDefault();
+    attachScopedKeyboardHandler(root, {
+      onPrev: () => {
+        const m = getCarouselMeta(root);
         applyCarouselSlide(root, prevIndex(m.activeIndex, m.total, m.loop));
-      } else if (event.key === 'ArrowRight') {
-        event.preventDefault();
+      },
+      onNext: () => {
+        const m = getCarouselMeta(root);
         applyCarouselSlide(root, nextIndex(m.activeIndex, m.total, m.loop));
-      } else if (event.key === 'Home') {
-        event.preventDefault();
-        applyCarouselSlide(root, 0);
-      } else if (event.key === 'End') {
-        event.preventDefault();
+      },
+      onFirst: () => applyCarouselSlide(root, 0),
+      onLast: () => {
+        const m = getCarouselMeta(root);
         applyCarouselSlide(root, m.total - 1);
-      } else if ((event.key === 'Enter' || event.key === ' ') && m.enableLightbox && event.target === root) {
-        event.preventDefault();
-        openLightbox(m.slides, m.activeIndex, m.loop, (idx) => applyCarouselSlide(root, idx));
-      }
+      },
+      onExpand: () => {
+        const m = getCarouselMeta(root);
+        if (m.enableLightbox) {
+          openLightboxForCarousel(m.slides, m.activeIndex, m.loop, (idx) =>
+            applyCarouselSlide(root, idx),
+          );
+        }
+      },
+      isBlocked: () => activeLightbox !== null,
     });
   }
 
   const viewport = root.querySelector<HTMLElement>('.mdc-viewport');
   if (viewport && viewport.dataset.mdcSwipeBound !== 'true') {
     viewport.dataset.mdcSwipeBound = 'true';
-    let startX: number | null = null;
-    let startY: number | null = null;
-
-    viewport.addEventListener('pointerdown', (event: PointerEvent) => {
-      startX = event.clientX;
-      startY = event.clientY;
-    });
-
-    viewport.addEventListener('pointerup', (event: PointerEvent) => {
-      if (startX === null || startY === null) {
-        return;
-      }
-      const dx = event.clientX - startX;
-      const dy = event.clientY - startY;
-      startX = null;
-      startY = null;
-
-      if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+    attachSwipeHandler(
+      viewport,
+      () => {
         const m = getCarouselMeta(root);
-        applyCarouselSlide(root, dx < 0 ? nextIndex(m.activeIndex, m.total, m.loop) : prevIndex(m.activeIndex, m.total, m.loop));
-      }
-    });
+        applyCarouselSlide(root, nextIndex(m.activeIndex, m.total, m.loop));
+      },
+      () => {
+        const m = getCarouselMeta(root);
+        applyCarouselSlide(root, prevIndex(m.activeIndex, m.total, m.loop));
+      },
+    );
   }
 
   if (root.dataset.mdcBound !== 'true') {
@@ -513,7 +253,9 @@ document.addEventListener('click', (event: MouseEvent) => {
     event.preventDefault();
     event.stopPropagation();
     if (meta.enableLightbox) {
-      openLightbox(meta.slides, meta.activeIndex, meta.loop, (idx) => applyCarouselSlide(root, idx));
+      openLightboxForCarousel(meta.slides, meta.activeIndex, meta.loop, (idx) =>
+        applyCarouselSlide(root, idx),
+      );
     }
     return;
   }
@@ -528,7 +270,9 @@ document.addEventListener('click', (event: MouseEvent) => {
     if (Number.isFinite(idx)) {
       event.preventDefault();
       event.stopPropagation();
-      openLightbox(meta.slides, idx, meta.loop, (nextIdx) => applyCarouselSlide(root, nextIdx));
+      openLightboxForCarousel(meta.slides, idx, meta.loop, (nextIdx) =>
+        applyCarouselSlide(root, nextIdx),
+      );
     }
   }
 });

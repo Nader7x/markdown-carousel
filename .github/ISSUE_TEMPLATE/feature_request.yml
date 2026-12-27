@@ -1,0 +1,38 @@
+name: Feature Request
+description: Suggest an improvement, theme, or new capability for Markdown Carousel.
+title: "[Feature]: "
+labels: ["feature"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea that keeps Markdown Carousel lightweight and zero-interference? Share it below!
+  - type: dropdown
+    id: target
+    attributes:
+      label: Target Platform(s)
+      multiple: true
+      options:
+        - Both (VS Code & Obsidian)
+        - VS Code / Open VSX
+        - Obsidian Desktop
+        - Obsidian Mobile
+        - Shared Core (`@markdown-carousel/core`)
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Use Case
+      description: What workflow or pain point would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution / Syntax
+      description: Describe how you'd like it to behave or look (including optional fence flags or settings).
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered (optional)

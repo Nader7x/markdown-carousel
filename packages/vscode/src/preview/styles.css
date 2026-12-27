@@ -10,5 +10,5 @@
   --mdc-accent: var(--vscode-focusBorder, var(--vscode-textLink-foreground, #3b82f6));
   --mdc-dot-inactive: color-mix(in srgb, var(--vscode-editor-foreground, #888) 30%, transparent);
   --mdc-dot-hover: color-mix(in srgb, var(--vscode-editor-foreground, #888) 65%, transparent);
-  --mdc-font-mono: var(--vscode-editor-font-family, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  --mdc-font-mono: var(--vscode-editor-font-family, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
 }

@@ -35,3 +35,22 @@ export {
   getDotWindow,
   type DotWindow,
 } from './state.js';
+
+export {
+  UNRESOLVED_MESSAGES,
+  defaultCreateElement,
+  renderUnresolvedCard,
+  renderPaginationDots,
+  preloadAdjacentSlides,
+  attachSwipeHandler,
+  attachScopedKeyboardHandler,
+  openCarouselLightbox,
+  type UnresolvedReason,
+  type UnresolvedMeta,
+  type ElementCreateOptions,
+  type DomElementFactory,
+  type SwipeOptions,
+  type ScopedKeyboardHandlers,
+  type LightboxOptions,
+  type LightboxHandle,
+} from './controller/index.js';

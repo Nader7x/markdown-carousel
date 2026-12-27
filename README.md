@@ -112,6 +112,14 @@ Nested code fences containing literal slide delimiter comments are safely ignore
 
 Obsidian exposes the matching options (excluding `maxInlineImageSizeMB`) under **Settings → Markdown Carousel**. External absolute OS paths on Obsidian Desktop are lazily loaded via `Blob` URLs and automatically revoked on unload.
 
+## External Local Images & Privacy
+
+- **Strictly read-only**: Neither extension ever writes, modifies, or deletes local files.
+- **Zero telemetry / zero external network calls**: All parsing, rendering, theming, and Lightbox interactions run 100% locally.
+- **Allowlisted & size-capped**: Only raster/vector image extensions (`.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, `.svg`, `.avif`) up to **15 MB** are loaded.
+- **VS Code**: External local paths outside the workspace are strictly gated behind `vscode.workspace.isTrusted` and `markdownCarousel.resolveExternalLocalImages`.
+- **Obsidian**: Node `fs` reads run exclusively on Desktop (`Platform.isDesktopApp`), never on Mobile (which hides the toggle and displays a clear diagnostic card suggesting vault-relative links or `![[wikilinks]]`), and can be disabled anytime in Settings.
+
 ## Development & Verification
 
 ```bash

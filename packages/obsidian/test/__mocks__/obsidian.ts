@@ -25,6 +25,7 @@ export const MarkdownRenderer = {
 
 export const Platform = {
   isDesktopApp: true,
+  isMobile: false,
 };
 
 export class Plugin {}

@@ -1,7 +1,7 @@
 {
   "id": "markdown-carousel",
   "name": "Markdown Carousel",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "minAppVersion": "1.5.0",
   "description": "Render Antigravity-style fenced carousel Markdown blocks with zero interference across Reading View and Live Preview.",
   "author": "Nader7x",

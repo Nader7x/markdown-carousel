@@ -384,7 +384,7 @@ export function extractHeadingCaption(slideMarkdown: string): string {
       continue;
     }
     const match = line.match(HEADING_RE);
-    if (match && match[1]) {
+    if (match?.[1]) {
       return match[1].trim();
     }
   }
@@ -413,7 +413,7 @@ function extractFirstImageAlt(slideMarkdown: string): string {
       continue;
     }
     const imgMatch = line.match(/!\[([^\]]+)\]\(/);
-    if (imgMatch && imgMatch[1]) {
+    if (imgMatch?.[1]) {
       return imgMatch[1].trim();
     }
   }

@@ -1,8 +1,13 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { MarkdownRenderer } from 'obsidian';
+import { MarkdownRenderer, Platform } from 'obsidian';
 import { resolveObsidianImageTarget } from '../src/pathResolver.js';
-import { CarouselRenderChild } from '../src/CarouselView.js';
+import {
+  CarouselRenderChild,
+  type ExternalFileError,
+  MAX_EXTERNAL_IMAGE_BYTES,
+  readExternalFile,
+} from '../src/CarouselView.js';
 import { DEFAULT_SETTINGS } from '../src/settings.js';
 
 function augmentObsidianDom(el: HTMLElement): HTMLElement {
@@ -101,7 +106,10 @@ describe('resolveObsidianImageTarget', () => {
 describe('CarouselRenderChild', () => {
   beforeEach(() => {
     vi.spyOn(MarkdownRenderer, 'render').mockClear();
+    Platform.isDesktopApp = true;
+    Platform.isMobile = false;
     document.body.innerHTML = '';
+    augmentObsidianDom(document.body);
   });
 
   it('navigates slides, retains state, opens/closes lightbox, and revokes blob URLs on onunload', async () => {
@@ -165,5 +173,50 @@ describe('CarouselRenderChild', () => {
     expect(container2.querySelector('[data-mdc-counter]')?.textContent).toBe('2 / 3');
 
     revokeSpy.mockRestore();
+  });
+
+  it('rejects external files exceeding MAX_EXTERNAL_IMAGE_BYTES', async () => {
+    const win = window as unknown as {
+      require?: (id: string) => unknown;
+    };
+    const origRequire = win.require;
+    win.require = () => ({
+      promises: {
+        stat: async () => ({ isFile: () => true, size: MAX_EXTERNAL_IMAGE_BYTES + 1024 }),
+        readFile: async () => {
+          throw new Error('readFile must not be called when over size limit');
+        },
+      },
+    });
+
+    try {
+      await expect(readExternalFile('C:/huge.png')).rejects.toMatchObject({
+        reason: 'too-large',
+      } as Partial<ExternalFileError>);
+    } finally {
+      win.require = origRequire;
+    }
+  });
+
+  it('shows mobile-specific diagnostic card for synced absolute desktop paths', () => {
+    Platform.isDesktopApp = false;
+    Platform.isMobile = true;
+
+    const mockApp = { vault: { adapter: {} } } as never;
+    const container = augmentObsidianDom(document.createElement('div'));
+    const view = new CarouselRenderChild(
+      container,
+      mockApp,
+      '![Shot](C:/Users/example/shot.png)',
+      'notes/synced.md',
+      DEFAULT_SETTINGS,
+      new Map(),
+      0,
+    );
+    view.onload();
+
+    expect(container.querySelector('.mdc-unresolved-title')?.textContent).toContain('mobile');
+    expect(container.querySelector('.mdc-unresolved-path')?.textContent).toBe('C:/Users/example/shot.png');
+    expect(container.querySelector('.mdc-unresolved-hint')?.textContent).toContain('wikilinks');
   });
 });

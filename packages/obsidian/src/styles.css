@@ -9,7 +9,7 @@
   --mdc-accent: var(--interactive-accent, #7c3aed);
   --mdc-dot-inactive: color-mix(in srgb, var(--text-muted, #888) 35%, transparent);
   --mdc-dot-hover: color-mix(in srgb, var(--text-normal, #888) 65%, transparent);
-  --mdc-font-mono: var(--font-monospace, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  --mdc-font-mono: var(--font-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
 }
 
 /* Live interactive theme preview inside Obsidian Settings */

@@ -6,7 +6,10 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const pkgDir = path.resolve(__dirname, '..');
+const rootDir = path.resolve(pkgDir, '../..');
 const pkgPath = path.join(pkgDir, 'package.json');
+const rootChangelogPath = path.join(rootDir, 'CHANGELOG.md');
+const pkgChangelogPath = path.join(pkgDir, 'CHANGELOG.md');
 const rawPkg = fs.readFileSync(pkgPath, 'utf8');
 const pkg = JSON.parse(rawPkg);
 const require = createRequire(import.meta.url);
@@ -22,10 +25,17 @@ const vsixSafeName = originalName.startsWith('@markdown-carousel/')
     : originalName;
 const vsixPath = path.join(pkgDir, `${vsixSafeName}-${pkg.version}.vsix`);
 
+let copiedChangelog = false;
+
 try {
   if (originalName !== vsixSafeName) {
     pkg.name = vsixSafeName;
     fs.writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8');
+  }
+
+  if (fs.existsSync(rootChangelogPath) && !fs.existsSync(pkgChangelogPath)) {
+    fs.copyFileSync(rootChangelogPath, pkgChangelogPath);
+    copiedChangelog = true;
   }
 
   const vscePkgJsonPath = require.resolve('@vscode/vsce/package.json', { paths: [pkgDir] });
@@ -43,4 +53,7 @@ try {
   );
 } finally {
   fs.writeFileSync(pkgPath, rawPkg, 'utf8');
+  if (copiedChangelog && fs.existsSync(pkgChangelogPath)) {
+    fs.unlinkSync(pkgChangelogPath);
+  }
 }

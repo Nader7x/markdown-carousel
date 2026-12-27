@@ -1,21 +1,27 @@
+import { type App, MarkdownRenderChild, MarkdownRenderer, Platform } from 'obsidian';
 import {
-  App,
-  MarkdownRenderChild,
-  MarkdownRenderer,
-  Platform,
-} from 'obsidian';
-import {
+  attachScopedKeyboardHandler,
+  attachSwipeHandler,
   clampIndex,
   computeCarouselFingerprint,
-  getDotWindow,
   nextIndex,
+  openCarouselLightbox,
   parseCarouselSource,
   prevIndex,
+  renderPaginationDots,
+  renderUnresolvedCard,
   rewriteMarkdownImageTargets,
+  type DomElementFactory,
+  type LightboxHandle,
   type ParsedSlide,
 } from '@markdown-carousel/core';
 import { resolveObsidianImageTarget } from './pathResolver.js';
 import type { MarkdownCarouselSettings } from './settings.js';
+
+export const MAX_EXTERNAL_IMAGE_BYTES = 15 * 1024 * 1024; // 15 MB
+
+const TRANSPARENT_PIXEL_DATA_URI =
+  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 function sanitizeMaxHeight(raw: string): string {
   const trimmed = raw.trim();
@@ -33,30 +39,69 @@ function getVaultBasePath(app: App): string | undefined {
   return undefined;
 }
 
+/**
+ * Obsidian-native DOM factory using `createEl` helpers so the plugin stays compliant
+ * with `obsidianmd/prefer-create-el`.
+ */
+const obsidianCreateEl: DomElementFactory = (parent, tag, opts) => {
+  return parent.createEl(tag, {
+    ...(opts?.className ? { cls: opts.className } : {}),
+    ...(opts?.text !== undefined ? { text: opts.text } : {}),
+    ...(opts?.attrs ? { attr: opts.attrs } : {}),
+  });
+};
+
 interface ExternalBlobRequest {
   fsPath: string;
   mimeType: string;
   alt: string;
 }
 
-const TRANSPARENT_PIXEL_DATA_URI =
-  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+interface DesktopFsPromises {
+  stat: (p: string) => Promise<{ isFile: () => boolean; size: number }>;
+  readFile: (p: string) => Promise<Uint8Array>;
+}
 
-async function readExternalFile(fsPath: string): Promise<Uint8Array> {
+export class ExternalFileError extends Error {
+  constructor(
+    public readonly reason: 'missing' | 'too-large' | 'unsupported',
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export async function readExternalFile(
+  fsPath: string,
+  maxBytes = MAX_EXTERNAL_IMAGE_BYTES,
+): Promise<Uint8Array> {
   if (!Platform.isDesktopApp) {
-    throw new Error('External local files are only supported on desktop.');
+    throw new ExternalFileError('unsupported', 'External local files are only supported on desktop.');
   }
   const win = window as unknown as {
-    require?: (id: string) => { promises?: { readFile: (p: string) => Promise<Uint8Array> } };
+    require?: (id: string) => { promises?: DesktopFsPromises };
   };
   if (typeof win.require !== 'function') {
-    throw new Error('Desktop filesystem loader is unavailable.');
+    throw new ExternalFileError('unsupported', 'Desktop filesystem loader is unavailable.');
   }
   const fsMod = win.require('fs');
-  if (!fsMod?.promises?.readFile) {
-    throw new Error('Desktop fs.promises.readFile is unavailable.');
+  const fsPromises = fsMod?.promises;
+  if (!fsPromises?.stat || !fsPromises?.readFile) {
+    throw new ExternalFileError('unsupported', 'Desktop fs.promises API is unavailable.');
   }
-  return await fsMod.promises.readFile(fsPath);
+
+  const stats = await fsPromises.stat(fsPath);
+  if (!stats.isFile()) {
+    throw new ExternalFileError('missing', `Not a regular file: ${fsPath}`);
+  }
+  if (stats.size > maxBytes) {
+    throw new ExternalFileError(
+      'too-large',
+      `File size ${stats.size} exceeds max ${maxBytes} bytes: ${fsPath}`,
+    );
+  }
+
+  return await fsPromises.readFile(fsPath);
 }
 
 export class CarouselRenderChild extends MarkdownRenderChild {
@@ -84,10 +129,9 @@ export class CarouselRenderChild extends MarkdownRenderChild {
   private counterEl: HTMLElement | null = null;
   private expandBtn: HTMLButtonElement | null = null;
 
-  private lightboxOverlay: HTMLElement | null = null;
-  private lightboxCleanup: (() => void) | null = null;
-  private pointerStartX: number | null = null;
-  private pointerStartY: number | null = null;
+  private lightboxHandle: LightboxHandle | null = null;
+  private detachKeyboard: (() => void) | null = null;
+  private detachSwipe: (() => void) | null = null;
 
   constructor(
     containerEl: HTMLElement,
@@ -96,7 +140,7 @@ export class CarouselRenderChild extends MarkdownRenderChild {
     private readonly sourcePath: string,
     private readonly settings: MarkdownCarouselSettings,
     private readonly stateStore: Map<string, number>,
-    private readonly ordinal = 0,
+    ordinal = 0,
     info?: string,
   ) {
     super(containerEl);
@@ -125,6 +169,10 @@ export class CarouselRenderChild extends MarkdownRenderChild {
 
   override onunload(): void {
     this.disposed = true;
+    this.detachKeyboard?.();
+    this.detachKeyboard = null;
+    this.detachSwipe?.();
+    this.detachSwipe = null;
     this.closeLightbox();
     for (const url of this.blobUrls) {
       URL.revokeObjectURL(url);
@@ -161,7 +209,6 @@ export class CarouselRenderChild extends MarkdownRenderChild {
       return;
     }
 
-    // Header: Previous | Dots | Next
     const header = root.createDiv({ cls: 'mdc-header' });
     this.prevBtn = header.createEl('button', {
       cls: 'mdc-nav-btn',
@@ -178,14 +225,13 @@ export class CarouselRenderChild extends MarkdownRenderChild {
       attr: { type: 'button', 'aria-label': 'Next slide', 'data-mdc-next': '' },
     });
 
-    // Viewport
     const viewport = root.createDiv({ cls: 'mdc-viewport' });
     this.slides.forEach((slide, idx) => {
       const slideClasses = slide.isSingleImage
-        ? 'mdc-slide mdc-slide-image'
-        : 'mdc-slide mdc-slide-rich';
+        ? 'mdc-slide mdc-slide-image mdc-slide-render-host'
+        : 'mdc-slide mdc-slide-rich mdc-slide-render-host';
       const slideEl = viewport.createDiv({
-        cls: `${slideClasses} mdc-slide-render-host`,
+        cls: slideClasses,
         attr: {
           role: 'group',
           'aria-roledescription': 'slide',
@@ -198,7 +244,6 @@ export class CarouselRenderChild extends MarkdownRenderChild {
       this.slideEls.push(slideEl);
     });
 
-    // Footer: Caption | Counter + Expand
     if (this.showCaptions || this.showCounter || this.enableLightbox) {
       const footer = root.createDiv({ cls: 'mdc-footer' });
       this.captionEl = footer.createSpan({
@@ -226,114 +271,53 @@ export class CarouselRenderChild extends MarkdownRenderChild {
       }
     }
 
-    // Bind controls with stopPropagation to preserve Obsidian Live Preview cursor state.
-    const onPrev = (event: MouseEvent): void => {
+    this.prevBtn.addEventListener('click', (event: MouseEvent) => {
       event.stopPropagation();
       this.setSlide(prevIndex(this.activeIndex, this.slides.length, this.loop));
-    };
-    const onNext = (event: MouseEvent): void => {
+    });
+    this.nextBtn.addEventListener('click', (event: MouseEvent) => {
       event.stopPropagation();
       this.setSlide(nextIndex(this.activeIndex, this.slides.length, this.loop));
-    };
-    const onExpand = (event: MouseEvent): void => {
+    });
+    this.expandBtn?.addEventListener('click', (event: MouseEvent) => {
       event.stopPropagation();
       this.openLightbox(this.activeIndex);
-    };
+    });
 
-    this.prevBtn.addEventListener('click', onPrev);
-    this.nextBtn.addEventListener('click', onNext);
-    this.expandBtn?.addEventListener('click', onExpand);
+    this.detachKeyboard = attachScopedKeyboardHandler(root, {
+      onPrev: () => this.setSlide(prevIndex(this.activeIndex, this.slides.length, this.loop)),
+      onNext: () => this.setSlide(nextIndex(this.activeIndex, this.slides.length, this.loop)),
+      onFirst: () => this.setSlide(0),
+      onLast: () => this.setSlide(this.slides.length - 1),
+      onExpand: this.enableLightbox ? () => this.openLightbox(this.activeIndex) : undefined,
+      isBlocked: () => this.lightboxHandle !== null,
+    });
 
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (this.lightboxOverlay) {
-        return;
-      }
-      if (event.key === 'ArrowLeft') {
-        event.preventDefault();
-        this.setSlide(prevIndex(this.activeIndex, this.slides.length, this.loop));
-      } else if (event.key === 'ArrowRight') {
-        event.preventDefault();
-        this.setSlide(nextIndex(this.activeIndex, this.slides.length, this.loop));
-      } else if (event.key === 'Home') {
-        event.preventDefault();
-        this.setSlide(0);
-      } else if (event.key === 'End') {
-        event.preventDefault();
-        this.setSlide(this.slides.length - 1);
-      }
-    };
-    root.addEventListener('keydown', onKeyDown);
-
-    const onPointerDown = (event: PointerEvent): void => {
-      this.pointerStartX = event.clientX;
-      this.pointerStartY = event.clientY;
-    };
-    const onPointerUp = (event: PointerEvent): void => {
-      if (this.pointerStartX === null || this.pointerStartY === null) {
-        return;
-      }
-      const dx = event.clientX - this.pointerStartX;
-      const dy = event.clientY - this.pointerStartY;
-      this.pointerStartX = null;
-      this.pointerStartY = null;
-      if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-        if (dx < 0) {
-          this.setSlide(nextIndex(this.activeIndex, this.slides.length, this.loop));
-        } else {
-          this.setSlide(prevIndex(this.activeIndex, this.slides.length, this.loop));
-        }
-      }
-    };
-    viewport.addEventListener('pointerdown', onPointerDown);
-    viewport.addEventListener('pointerup', onPointerUp);
+    this.detachSwipe = attachSwipeHandler(
+      viewport,
+      () => this.setSlide(nextIndex(this.activeIndex, this.slides.length, this.loop)),
+      () => this.setSlide(prevIndex(this.activeIndex, this.slides.length, this.loop)),
+      { stopPropagationOnSwipe: true },
+    );
 
     this.setSlide(this.activeIndex);
   }
 
   private renderDots(): void {
-    const container = this.dotsContainer;
-    if (!container) {
+    if (!this.dotsContainer) {
       return;
     }
-    container.empty();
-
-    const total = this.slides.length;
-    const dotWindow = getDotWindow(total, this.activeIndex, this.maxDots);
-
-    if (dotWindow.hasLeadingOverflow) {
-      container.createSpan({
-        cls: 'mdc-dot-ellipsis',
-        text: '…',
-        attr: { 'aria-hidden': 'true' },
-      });
-    }
-
-    for (const dotIdx of dotWindow.indices) {
-      const isActive = dotIdx === this.activeIndex;
-      const slideCaption = this.slides[dotIdx]?.caption ?? '';
-      const dot = container.createEl('button', {
-        cls: isActive ? 'mdc-dot mdc-dot-active' : 'mdc-dot',
-        attr: {
-          type: 'button',
-          'data-mdc-dot': String(dotIdx),
-          'aria-label': `Go to slide ${dotIdx + 1} of ${total}`,
-          title: slideCaption ? `Slide ${dotIdx + 1}: ${slideCaption}` : `Slide ${dotIdx + 1}`,
-          ...(isActive ? { 'aria-current': 'true' } : {}),
-        },
-      });
-      dot.addEventListener('click', (event) => {
-        event.stopPropagation();
-        this.setSlide(dotIdx);
-      });
-    }
-
-    if (dotWindow.hasTrailingOverflow) {
-      container.createSpan({
-        cls: 'mdc-dot-ellipsis',
-        text: '…',
-        attr: { 'aria-hidden': 'true' },
-      });
-    }
+    renderPaginationDots(
+      this.dotsContainer,
+      this.slides.length,
+      this.activeIndex,
+      this.maxDots,
+      (idx) => this.slides[idx]?.caption ?? '',
+      {
+        createEl: obsidianCreateEl,
+        onSelect: (idx) => this.setSlide(idx),
+      },
+    );
   }
 
   private ensureSlideRendered(idx: number): void {
@@ -350,8 +334,7 @@ export class CarouselRenderChild extends MarkdownRenderChild {
     const vaultBasePath = getVaultBasePath(this.app);
 
     // Fast & safe path for single-image external local slides:
-    // Read the file into a Blob URL and mount <img> directly without ever passing a
-    // `#fragment` placeholder to MarkdownRenderer (which Obsidian treats as a note embed!).
+    // Never pass `#fragment` placeholders into MarkdownRenderer (Obsidian treats them as note embeds!).
     if (slide.isSingleImage && slide.imageTarget && slide.imageKind === 'markdown') {
       const resolved = resolveObsidianImageTarget(slide.imageTarget, {
         vaultBasePath,
@@ -369,7 +352,15 @@ export class CarouselRenderChild extends MarkdownRenderChild {
       }
 
       if (resolved.action === 'skip') {
-        this.renderUnresolvedCard(slideEl, slide.imageTarget, 'External local image skipped (disabled or unsupported).');
+        const reason = !Platform.isDesktopApp
+          ? 'mobile-external'
+          : !this.settings.resolveExternalLocalImages
+            ? 'disabled'
+            : 'unsupported';
+        renderUnresolvedCard(slideEl, reason, slide.imageTarget, {
+          createEl: obsidianCreateEl,
+          replaceContent: true,
+        });
         return;
       }
     }
@@ -391,7 +382,6 @@ export class CarouselRenderChild extends MarkdownRenderChild {
           mimeType: resolved.mimeType,
           alt: match.alt,
         });
-        // Safe inert data URI (never triggers Obsidian internal note embeds).
         return TRANSPARENT_PIXEL_DATA_URI;
       }
       return null;
@@ -411,16 +401,6 @@ export class CarouselRenderChild extends MarkdownRenderChild {
         this.syncExpandVisibility();
       }
     });
-  }
-
-  private renderUnresolvedCard(slideEl: HTMLElement, filePath: string, hint?: string): void {
-    slideEl.empty();
-    const card = slideEl.createDiv({ cls: 'mdc-unresolved' });
-    card.createDiv({ cls: 'mdc-unresolved-title', text: 'Local image not found' });
-    card.createDiv({ cls: 'mdc-unresolved-path', text: filePath });
-    if (hint) {
-      card.createDiv({ cls: 'mdc-unresolved-hint', text: hint });
-    }
   }
 
   private async renderSingleExternalImage(
@@ -450,15 +430,17 @@ export class CarouselRenderChild extends MarkdownRenderChild {
         },
       });
       this.bindSlideImages(slideEl, idx);
-      if (idx === this.activeIndex) {
-        this.syncExpandVisibility();
-      }
-    } catch {
+    } catch (error) {
       if (!this.disposed) {
-        this.renderUnresolvedCard(slideEl, req.fsPath, 'Verify the file path exists on disk.');
-        if (idx === this.activeIndex) {
-          this.syncExpandVisibility();
-        }
+        const reason = error instanceof ExternalFileError ? error.reason : 'missing';
+        renderUnresolvedCard(slideEl, reason, req.fsPath, {
+          createEl: obsidianCreateEl,
+          replaceContent: true,
+        });
+      }
+    } finally {
+      if (!this.disposed && idx === this.activeIndex) {
+        this.syncExpandVisibility();
       }
     }
   }
@@ -502,12 +484,13 @@ export class CarouselRenderChild extends MarkdownRenderChild {
         if (img) {
           img.src = objectUrl;
         }
-      } catch {
+      } catch (error) {
         if (img) {
           img.classList.add('mdc-hidden-img');
-          const card = slideEl.createDiv({ cls: 'mdc-unresolved' });
-          card.createDiv({ cls: 'mdc-unresolved-title', text: 'Local image not found' });
-          card.createDiv({ cls: 'mdc-unresolved-path', text: req.fsPath });
+          const reason = error instanceof ExternalFileError ? error.reason : 'missing';
+          renderUnresolvedCard(slideEl, reason, req.fsPath, {
+            createEl: obsidianCreateEl,
+          });
         }
       }
     }
@@ -560,130 +543,22 @@ export class CarouselRenderChild extends MarkdownRenderChild {
 
   public openLightbox(startIndex: number): void {
     this.closeLightbox();
-    const slideEl = this.slideEls[startIndex];
-    const img = slideEl?.querySelector('img');
-    if (!img) {
-      return;
-    }
-
-    const total = this.slides.length;
-    let current = startIndex;
-    let zoomed = false;
-
-    const overlay = document.createElement('div');
-    overlay.className = 'mdc-lightbox';
-    overlay.setAttribute('role', 'dialog');
-    overlay.setAttribute('aria-modal', 'true');
-    overlay.setAttribute('aria-label', 'Image lightbox');
-    overlay.tabIndex = -1;
-
-    const bar = document.createElement('div');
-    bar.className = 'mdc-lightbox-bar';
-
-    const captionEl = document.createElement('span');
-    captionEl.className = 'mdc-lightbox-caption';
-    captionEl.dir = 'auto';
-
-    const actions = document.createElement('div');
-    actions.className = 'mdc-lightbox-actions';
-
-    const counterEl = document.createElement('span');
-    counterEl.className = 'mdc-lightbox-counter';
-
-    const zoomBtn = document.createElement('button');
-    zoomBtn.type = 'button';
-    zoomBtn.className = 'mdc-lightbox-btn';
-    zoomBtn.textContent = '100%';
-
-    const closeBtn = document.createElement('button');
-    closeBtn.type = 'button';
-    closeBtn.className = 'mdc-lightbox-btn';
-    closeBtn.textContent = 'Close';
-
-    actions.append(counterEl, zoomBtn, closeBtn);
-    bar.append(captionEl, actions);
-
-    const stage = document.createElement('div');
-    stage.className = 'mdc-lightbox-stage';
-    const imgEl = document.createElement('img');
-    imgEl.className = 'mdc-lightbox-img';
-    stage.appendChild(imgEl);
-
-    const prevBtn = document.createElement('button');
-    prevBtn.type = 'button';
-    prevBtn.className = 'mdc-lightbox-btn mdc-lightbox-nav mdc-lightbox-prev';
-    prevBtn.textContent = '‹';
-
-    const nextBtn = document.createElement('button');
-    nextBtn.type = 'button';
-    nextBtn.className = 'mdc-lightbox-btn mdc-lightbox-nav mdc-lightbox-next';
-    nextBtn.textContent = '›';
-
-    overlay.append(bar, stage, prevBtn, nextBtn);
-    document.body.appendChild(overlay);
-    this.lightboxOverlay = overlay;
-
-    const update = (nextIdx: number): void => {
-      current = clampIndex(nextIdx, total);
-      this.setSlide(current);
-      const activeImg = this.slideEls[current]?.querySelector('img');
-      if (activeImg) {
-        imgEl.src = activeImg.currentSrc || activeImg.src;
-        imgEl.alt = activeImg.alt || '';
-      }
-      captionEl.textContent = this.slides[current]?.caption ?? '';
-      counterEl.textContent = `${current + 1} / ${total}`;
-      prevBtn.disabled = total <= 1 || (!this.loop && current === 0);
-      nextBtn.disabled = total <= 1 || (!this.loop && current === total - 1);
-    };
-
-    const toggleZoom = (): void => {
-      zoomed = !zoomed;
-      overlay.classList.toggle('mdc-lightbox-zoomed', zoomed);
-      zoomBtn.textContent = zoomed ? 'Fit' : '100%';
-    };
-
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        this.closeLightbox();
-      } else if (event.key === 'ArrowLeft') {
-        event.preventDefault();
-        update(prevIndex(current, total, this.loop));
-      } else if (event.key === 'ArrowRight') {
-        event.preventDefault();
-        update(nextIndex(current, total, this.loop));
-      }
-    };
-
-    const onClick = (event: MouseEvent): void => {
-      if (event.target === stage || event.target === overlay) {
-        this.closeLightbox();
-      }
-    };
-
-    document.addEventListener('keydown', onKeyDown);
-    overlay.addEventListener('click', onClick);
-    closeBtn.addEventListener('click', () => this.closeLightbox());
-    zoomBtn.addEventListener('click', toggleZoom);
-    imgEl.addEventListener('click', toggleZoom);
-    prevBtn.addEventListener('click', () => update(prevIndex(current, total, this.loop)));
-    nextBtn.addEventListener('click', () => update(nextIndex(current, total, this.loop)));
-
-    this.lightboxCleanup = () => {
-      document.removeEventListener('keydown', onKeyDown);
-      overlay.removeEventListener('click', onClick);
-    };
-
-    update(startIndex);
-    overlay.focus();
+    this.lightboxHandle = openCarouselLightbox({
+      slides: this.slideEls,
+      startIndex,
+      loop: this.loop,
+      onSync: (idx) => this.setSlide(idx),
+      getCaption: (_slide, _img) => this.slides[this.activeIndex]?.caption ?? '',
+      createEl: obsidianCreateEl,
+      onClose: () => {
+        this.lightboxHandle = null;
+      },
+    });
   }
 
   public closeLightbox(): void {
-    this.lightboxCleanup?.();
-    this.lightboxCleanup = null;
-    this.lightboxOverlay?.remove();
-    this.lightboxOverlay = null;
+    this.lightboxHandle?.close();
+    this.lightboxHandle = null;
   }
 
   public getActiveIndex(): number {

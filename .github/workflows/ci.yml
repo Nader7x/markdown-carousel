@@ -67,6 +67,14 @@ jobs:
             pnpm install
           fi
 
+      - name: Version parity & CSS guardrails
+        run: |
+          pnpm run release:check
+          pnpm run check:css
+
+      - name: Biome lint
+        run: pnpm run lint
+
       - name: Typecheck
         run: pnpm run typecheck
 
@@ -75,6 +83,14 @@ jobs:
 
       - name: Build all packages
         run: pnpm run build
+
+      - name: Install Chromium for Playwright smoke tests (Linux)
+        if: runner.os == 'Linux'
+        run: pnpm exec playwright-core install chromium --with-deps
+
+      - name: Playwright & VS Code activation smoke tests
+        if: runner.os == 'Linux'
+        run: pnpm run test:e2e
 
   package-smoke:
     name: Package VS Code (.vsix) & Obsidian bundle

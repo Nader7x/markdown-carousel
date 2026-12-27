@@ -1,0 +1,77 @@
+name: Bug Report
+description: Report a rendering, navigation, path resolution, or mobile issue in Markdown Carousel.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! Please fill out the details below so we can reproduce it quickly.
+  - type: dropdown
+    id: host
+    attributes:
+      label: Host App
+      options:
+        - VS Code
+        - Cursor
+        - Windsurf / VSCodium / Positron (Open VSX)
+        - Obsidian Desktop
+        - Obsidian Mobile (iOS)
+        - Obsidian Mobile (Android)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Markdown Carousel Version
+      placeholder: "e.g. 0.1.2"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating System & Host Version
+      placeholder: "e.g. Windows 11, VS Code 1.96 / Obsidian 1.8"
+    validations:
+      required: true
+  - type: dropdown
+    id: theme
+    attributes:
+      label: Carousel Theme
+      options:
+        - auto
+        - minimal
+        - glass
+        - liquid-glass
+        - dimmed-glass
+        - midnight
+        - aurora
+        - sunset
+        - forest
+        - warm
+        - nord
+        - contrast
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Carousel Repro Block
+      description: Paste a minimal fenced `carousel` block that reproduces the issue (avoid private paths or tokens).
+      render: markdown
+      placeholder: |
+        ````carousel
+        ![Slide 1](./assets/slide-1.svg)
+        <!-- slide -->
+        ![Slide 2](./assets/slide-2.svg)
+        ````
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console Errors / Screenshots (optional)
+      description: Paste relevant DevTools console output or drag-and-drop screenshots.

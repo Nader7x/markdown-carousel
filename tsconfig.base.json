@@ -13,6 +13,9 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
-    "isolatedModules": true
+    "isolatedModules": true,
+    "paths": {
+      "@markdown-carousel/core": ["./packages/core/src/index.ts"]
+    }
   }
 }

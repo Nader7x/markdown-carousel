@@ -1,4 +1,4 @@
-import { App, PluginSettingTab, Setting } from 'obsidian';
+import { type App, Platform, PluginSettingTab, Setting } from 'obsidian';
 import type { CarouselTheme } from '@markdown-carousel/core';
 import type MarkdownCarouselPlugin from './main.js';
 
@@ -39,11 +39,17 @@ const THEME_LABELS: Record<CarouselTheme, string> = {
   contrast: 'High Contrast',
 };
 
-const PREVIEW_CAPTIONS = [
-  '01 — Live Theme Preview (Hover the dots!)',
-  '02 — Translucent Blur & Specular Controls',
-  '03 — Instant Switch Across Open Notes',
-];
+const PREVIEW_CAPTIONS = Platform.isMobile
+  ? [
+      '01 — Live Theme Preview (Tap dots or swipe!)',
+      '02 — Translucent Blur & Touch-Friendly Controls',
+      '03 — Instant Switch Across Open Notes',
+    ]
+  : [
+      '01 — Live Theme Preview (Hover the dots!)',
+      '02 — Translucent Blur & Specular Controls',
+      '03 — Instant Switch Across Open Notes',
+    ];
 
 export class CarouselSettingTab extends PluginSettingTab {
   constructor(
@@ -116,7 +122,9 @@ export class CarouselSettingTab extends PluginSettingTab {
       captionEl.textContent = PREVIEW_CAPTIONS[idx] ?? '';
       counterEl.textContent = `${idx + 1} / ${PREVIEW_CAPTIONS.length}`;
       sampleTitle.textContent = THEME_LABELS[this.plugin.settings.theme] ?? this.plugin.settings.theme;
-      sampleSub.textContent = `theme=${this.plugin.settings.theme} · Try hovering dots or clicking Next`;
+      sampleSub.textContent = Platform.isMobile
+        ? `theme=${this.plugin.settings.theme} · Tap dots or arrows to preview`
+        : `theme=${this.plugin.settings.theme} · Try hovering dots or clicking Next`;
       dotBtns.forEach((btn, dotIdx) => {
         btn.classList.toggle('mdc-dot-active', dotIdx === idx);
       });
@@ -236,16 +244,18 @@ export class CarouselSettingTab extends PluginSettingTab {
           }),
       );
 
-    new Setting(containerEl)
-      .setName('Resolve external local images (Desktop only)')
-      .setDesc('Lazily load absolute OS image paths located outside the vault via Blob URLs.')
-      .addToggle((toggle) =>
-        toggle
-          .setValue(this.plugin.settings.resolveExternalLocalImages)
-          .onChange(async (value) => {
-            this.plugin.settings.resolveExternalLocalImages = value;
-            await this.plugin.saveSettings();
-          }),
-      );
+    if (Platform.isDesktopApp) {
+      new Setting(containerEl)
+        .setName('Resolve external local images (Desktop only)')
+        .setDesc('Lazily load absolute OS image paths located outside the vault via read-only Blob URLs (max 15 MB).')
+        .addToggle((toggle) =>
+          toggle
+            .setValue(this.plugin.settings.resolveExternalLocalImages)
+            .onChange(async (value) => {
+              this.plugin.settings.resolveExternalLocalImages = value;
+              await this.plugin.saveSettings();
+            }),
+        );
+    }
   }
 }
