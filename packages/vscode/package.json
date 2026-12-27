@@ -2,7 +2,7 @@
   "name": "@markdown-carousel/vscode",
   "displayName": "Markdown Carousel",
   "description": "Render Antigravity-style fenced carousel Markdown blocks inside VS Code's built-in Markdown preview with zero interference.",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "publisher": "nader7x",
   "icon": "icon.png",
   "license": "MIT",
@@ -42,6 +42,22 @@
     "markdown.previewScripts": [
       "./dist/preview.js"
     ],
+    "commands": [
+      {
+        "command": "markdownCarousel.insertFromFolder",
+        "title": "Insert Carousel from Folder",
+        "category": "Markdown Carousel"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "markdownCarousel.insertFromFolder",
+          "when": "explorerResourceIsFolder",
+          "group": "7_modification@1"
+        }
+      ]
+    },
     "configuration": {
       "title": "Markdown Carousel",
       "properties": {
@@ -121,6 +137,16 @@
           ],
           "default": "auto",
           "description": "Visual theme preset for carousel preview panes. Can also be overridden per block with `carousel theme=<name>`."
+        },
+        "markdownCarousel.showFilmstrip": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show a compact horizontal thumbnail filmstrip below the carousel viewport. Can be overridden per block with `filmstrip`."
+        },
+        "markdownCarousel.rememberSlidePosition": {
+          "type": "boolean",
+          "default": true,
+          "description": "Persist active slide positions across preview reloads using bounded session storage."
         }
       }
     }

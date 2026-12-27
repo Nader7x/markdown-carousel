@@ -271,6 +271,153 @@
   display: none;
 }
 
+.mdc-carousel .mdc-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Side-by-side 2-Up slide layout (falls back to 1-up on narrow panes) */
+@container (min-width: 720px) {
+  .mdc-carousel[data-mdc-layout="2up"] .mdc-viewport.mdc-viewport-2up {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    align-items: start;
+  }
+
+  .mdc-carousel[data-mdc-layout="2up"] .mdc-viewport.mdc-viewport-2up .mdc-slide {
+    min-width: 0;
+  }
+
+  .mdc-carousel[data-mdc-layout="2up"] .mdc-viewport.mdc-viewport-2up .mdc-slide[data-active="true"] {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .mdc-carousel[data-mdc-layout="2up"] .mdc-viewport.mdc-viewport-2up .mdc-slide[data-mdc-caption]::after {
+    content: attr(data-mdc-caption);
+    font-size: 0.75rem;
+    color: var(--mdc-fg-muted);
+    text-align: center;
+    unicode-bidi: plaintext;
+  }
+}
+
+/* Overview Grid & Thumbnail Filmstrip */
+.mdc-carousel .mdc-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 0.6rem;
+  padding: 0.75rem;
+  max-height: 62vh;
+  overflow-y: auto;
+}
+
+.mdc-carousel .mdc-overview-grid[hidden] {
+  display: none;
+}
+
+.mdc-carousel .mdc-filmstrip {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.75rem;
+  border-top: 1px solid var(--mdc-border);
+  background: var(--mdc-surface);
+  overflow-x: auto;
+}
+
+.mdc-carousel .mdc-filmstrip[hidden] {
+  display: none;
+}
+
+.mdc-carousel .mdc-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.25rem;
+  border: 1px solid var(--mdc-border);
+  border-radius: 6px;
+  background: var(--mdc-surface);
+  color: var(--mdc-fg);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.mdc-carousel .mdc-thumb:hover {
+  border-color: var(--mdc-dot-hover);
+  background: var(--mdc-surface-hover);
+}
+
+.mdc-carousel .mdc-thumb-active {
+  border-color: var(--mdc-accent);
+  box-shadow: 0 0 0 1px var(--mdc-accent);
+}
+
+.mdc-carousel .mdc-thumb-filmstrip {
+  flex: 0 0 auto;
+  width: 68px;
+  padding: 2px;
+}
+
+.mdc-carousel .mdc-thumb-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgba(128, 128, 128, 0.14);
+}
+
+.mdc-carousel .mdc-thumb-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.mdc-carousel .mdc-thumb-fallback {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--mdc-fg-muted);
+}
+
+.mdc-carousel .mdc-thumb-label {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  min-width: 0;
+  unicode-bidi: plaintext;
+}
+
+.mdc-carousel .mdc-thumb-num {
+  flex: 0 0 auto;
+  font-family: var(--mdc-font-mono);
+  color: var(--mdc-accent);
+  font-weight: 600;
+}
+
+.mdc-carousel .mdc-thumb-caption {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--mdc-fg-muted);
+}
+
 /* Diagnostic card for unresolved local/external images */
 .mdc-carousel .mdc-unresolved {
   display: flex;
@@ -345,6 +492,11 @@
 
 /* Lightbox Overlay */
 .mdc-lightbox {
+  --mdc-lb-scale: 1;
+  --mdc-lb-x: 0px;
+  --mdc-lb-y: 0px;
+  --mdc-lb-opacity: 1;
+
   position: fixed;
   inset: 0;
   z-index: 9999;
@@ -353,6 +505,7 @@
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   background: rgba(12, 12, 14, 0.92);
   color: #f3f4f6;
+  opacity: var(--mdc-lb-opacity, 1);
   backdrop-filter: blur(4px);
   outline: none;
 }
@@ -436,21 +589,31 @@
   object-fit: contain;
   border-radius: 4px;
   cursor: zoom-in;
+  transform: translate3d(var(--mdc-lb-x, 0px), var(--mdc-lb-y, 0px), 0) scale(var(--mdc-lb-scale, 1));
+  transform-origin: center;
+  transition: transform 140ms ease;
+  user-select: none;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
 }
 
+.mdc-lightbox .mdc-lightbox-icon-btn {
+  min-width: 30px;
+  padding: 0 0.45rem;
+}
+
 .mdc-lightbox.mdc-lightbox-zoomed .mdc-lightbox-stage {
-  align-items: flex-start;
-  justify-content: flex-start;
+  overflow: hidden;
+  cursor: grab;
+}
+
+.mdc-lightbox.mdc-lightbox-grabbing .mdc-lightbox-stage,
+.mdc-lightbox.mdc-lightbox-grabbing .mdc-lightbox-img {
+  cursor: grabbing;
+  transition: none;
 }
 
 .mdc-lightbox.mdc-lightbox-zoomed .mdc-lightbox-img {
-  max-width: none;
-  max-height: none;
-  width: auto;
-  height: auto;
-  cursor: zoom-out;
-  margin: auto;
+  cursor: grab;
 }
 
 .mdc-lightbox .mdc-lightbox-nav {
@@ -719,8 +882,19 @@
   }
 }
 
-/* Coarse-pointer touch targets (Obsidian Mobile iOS / Android) */
+/* Coarse-pointer touch targets & mobile GPU tuning (Obsidian Mobile iOS / Android) */
 @media (pointer: coarse) {
+  .mdc-carousel {
+    contain: layout style;
+  }
+
+  .mdc-carousel[data-mdc-theme="liquid-glass"],
+  .mdc-carousel[data-mdc-theme="glass"],
+  .mdc-carousel[data-mdc-theme="dimmed-glass"] {
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
   .mdc-carousel .mdc-nav-btn {
     min-height: 38px;
   }

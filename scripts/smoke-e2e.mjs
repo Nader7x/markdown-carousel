@@ -41,6 +41,7 @@ async function runExtensionActivationSmoke() {
     },
     commands: {
       executeCommand: async () => undefined,
+      registerCommand: () => ({ dispose() {} }),
     },
   };
 

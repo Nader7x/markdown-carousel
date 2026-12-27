@@ -11,6 +11,8 @@ export interface MarkdownCarouselSettings {
   maxDots: number;
   resolveExternalLocalImages: boolean;
   theme: CarouselTheme;
+  showFilmstrip: boolean;
+  rememberSlidePosition: boolean;
 }
 
 export const DEFAULT_SETTINGS: MarkdownCarouselSettings = {
@@ -22,6 +24,8 @@ export const DEFAULT_SETTINGS: MarkdownCarouselSettings = {
   maxDots: 16,
   resolveExternalLocalImages: true,
   theme: 'auto',
+  showFilmstrip: false,
+  rememberSlidePosition: true,
 };
 
 const THEME_LABELS: Record<CarouselTheme, string> = {
@@ -242,6 +246,29 @@ export class CarouselSettingTab extends PluginSettingTab {
               await this.plugin.saveSettings();
             }
           }),
+      );
+
+    new Setting(containerEl)
+      .setName('Show thumbnail filmstrip')
+      .setDesc('Display a horizontal thumbnail strip below the carousel viewport (overridable per block with filmstrip).')
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.showFilmstrip).onChange(async (value) => {
+          this.plugin.settings.showFilmstrip = value;
+          await this.plugin.saveSettings();
+        }),
+      );
+
+    new Setting(containerEl)
+      .setName('Remember slide position')
+      .setDesc('Persist active slide indices across Obsidian reloads (bounded 200-entry local storage).')
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.rememberSlidePosition).onChange(async (value) => {
+          this.plugin.settings.rememberSlidePosition = value;
+          if (!value) {
+            this.plugin.clearPersistedState();
+          }
+          await this.plugin.saveSettings();
+        }),
       );
 
     if (Platform.isDesktopApp) {

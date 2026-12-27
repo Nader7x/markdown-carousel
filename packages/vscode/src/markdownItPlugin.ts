@@ -96,8 +96,14 @@ export function createCarouselMarkdownItPlugin(
       const showCaptions = parsed.flags.showCaptions ?? config.showCaptions;
       const showCounter = config.showCounter;
       const enableLightbox = config.enableLightbox;
+      const showFilmstrip = parsed.flags.showFilmstrip ?? config.showFilmstrip;
+      const rememberPosition = config.rememberSlidePosition;
+      const layout = parsed.flags.layout ?? 'single';
       const theme = parsed.flags.theme ?? config.theme ?? 'auto';
       const themeAttr = theme && theme !== 'auto' ? ` data-mdc-theme="${escapeHtml(theme)}"` : '';
+      const layoutAttr = layout === '2up' ? ' data-mdc-layout="2up"' : '';
+      const filmstripAttr = showFilmstrip ? ' data-mdc-filmstrip="true"' : '';
+      const rememberAttr = ` data-mdc-remember="${rememberPosition ? 'true' : 'false'}"`;
       const maxDots = Math.max(3, Math.trunc(config.maxDots || DEFAULT_CAROUSEL_CONFIG.maxDots));
       const maxHeight = sanitizeMaxHeight(config.maxHeight || DEFAULT_CAROUSEL_CONFIG.maxHeight);
       const dataLineAttr =
@@ -165,8 +171,9 @@ export function createCarouselMarkdownItPlugin(
         const activeAttr = isInitial ? 'true' : 'false';
 
         slideCaptions.push(slide.caption);
+        const labelId = `${carouselId}-sl-${i}`;
         slidesHtml.push(
-          `<div class="${slideClasses}" role="group" aria-roledescription="slide" aria-label="Slide ${i + 1} of ${total}" data-mdc-slide="${i}" data-active="${activeAttr}"${captionAttr}${unresolvedAttrs}${hiddenAttr}>${renderedSlide}</div>`,
+          `<div class="${slideClasses}" role="group" aria-roledescription="slide" aria-labelledby="${escapeHtml(labelId)}" data-mdc-slide="${i}" data-active="${activeAttr}"${captionAttr}${unresolvedAttrs}${hiddenAttr}><span id="${escapeHtml(labelId)}" class="mdc-sr-only">Slide ${i + 1} of ${total}</span>${renderedSlide}</div>`,
         );
       }
 
@@ -194,6 +201,10 @@ export function createCarouselMarkdownItPlugin(
 
       const initialCaption = slideCaptions[initialIndex] ?? '';
       const showFooter = showCaptions || showCounter || enableLightbox;
+      const gridBtnHtml =
+        total > 1
+          ? `<button type="button" class="mdc-expand-btn" data-mdc-grid-toggle aria-label="Toggle overview grid (G)" title="Overview grid (G)">⊞</button>`
+          : '';
       const expandBtnHtml = enableLightbox
         ? `<button type="button" class="mdc-expand-btn" data-mdc-expand aria-label="Open slide image in lightbox" title="Expand image">⤢</button>`
         : '';
@@ -216,7 +227,7 @@ export function createCarouselMarkdownItPlugin(
         ? [
             `<div class="mdc-footer">`,
             captionHtml,
-            `<div class="mdc-meta">${counterHtml}${expandBtnHtml}</div>`,
+            `<div class="mdc-meta">${counterHtml}${gridBtnHtml}${expandBtnHtml}</div>`,
             `</div>`,
           ].join('')
         : '';
@@ -233,10 +244,15 @@ export function createCarouselMarkdownItPlugin(
         ` data-mdc-enable-lightbox="${enableLightbox ? 'true' : 'false'}"`,
         ` data-mdc-max-dots="${maxDots}"`,
         `${themeAttr}`,
+        `${layoutAttr}`,
+        `${filmstripAttr}`,
+        `${rememberAttr}`,
         ` style="--mdc-max-height: ${escapeHtml(maxHeight)}"`,
         `${dataLineAttr}>`,
         headerHtml,
         `<div class="mdc-viewport">${slidesHtml.join('')}</div>`,
+        `<div class="mdc-overview-grid" data-mdc-grid hidden></div>`,
+        `<div class="mdc-filmstrip" data-mdc-filmstrip${showFilmstrip ? '' : ' hidden'}></div>`,
         footerHtml,
         `</section>\n`,
       ].join('');

@@ -27,6 +27,8 @@ export const CAROUSEL_THEMES: readonly CarouselTheme[] = [
   'contrast',
 ] as const;
 
+export type CarouselLayout = 'single' | '2up';
+
 export interface CarouselInfoFlags {
   /** Override loop setting if specified in the fence info string. */
   loop?: boolean;
@@ -36,6 +38,10 @@ export interface CarouselInfoFlags {
   startIndex?: number;
   /** Optional per-carousel theme override parsed from `theme=<name>`. */
   theme?: CarouselTheme;
+  /** Optional slide layout mode (`single` default or `2up` side-by-side). */
+  layout?: CarouselLayout;
+  /** Optional filmstrip thumbnail bar visibility (`filmstrip`, `filmstrip=on|off`). */
+  showFilmstrip?: boolean;
 }
 
 export interface ParsedSlide {
@@ -112,6 +118,15 @@ export function parseCarouselInfo(info?: string): CarouselInfoFlags {
       if ((CAROUSEL_THEMES as readonly string[]).includes(themeCandidate)) {
         flags.theme = themeCandidate;
       }
+    } else if (lower.startsWith('layout=')) {
+      const layoutCandidate = lower.slice('layout='.length);
+      if (layoutCandidate === '2up' || layoutCandidate === 'single') {
+        flags.layout = layoutCandidate;
+      }
+    } else if (lower === 'filmstrip' || lower === 'filmstrip=on' || lower === 'filmstrip=true') {
+      flags.showFilmstrip = true;
+    } else if (lower === 'filmstrip=off' || lower === 'filmstrip=false' || lower === 'nofilmstrip') {
+      flags.showFilmstrip = false;
     }
   }
   return flags;

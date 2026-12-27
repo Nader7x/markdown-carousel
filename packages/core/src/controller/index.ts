@@ -114,6 +114,35 @@ export function renderUnresolvedCard(
 }
 
 /**
+ * Determines whether a `layout=2up` carousel currently has enough width to display
+ * two slides side by side (matching `@container (min-width: 720px)` in CSS).
+ */
+export function getEffectivePageSize(root: HTMLElement, layout: string | null): 1 | 2 {
+  if (layout !== '2up') {
+    return 1;
+  }
+  const width = root.clientWidth;
+  if (width >= 720) {
+    return 2;
+  }
+  return 1;
+}
+
+/**
+ * Formats the footer slide counter for either single (`1 / 11`) or 2-up (`1–2 / 11`) layout.
+ */
+export function formatSlideCounter(activeIndex: number, total: number, pageSize: 1 | 2): string {
+  if (total <= 0) {
+    return '0 / 0';
+  }
+  const start = clampIndex(activeIndex, total);
+  if (pageSize === 2 && start + 1 < total) {
+    return `${start + 1}–${start + 2} / ${total}`;
+  }
+  return `${start + 1} / ${total}`;
+}
+
+/**
  * Renders windowed pagination dots inside a `.mdc-dots` container.
  */
 export function renderPaginationDots(
@@ -176,10 +205,82 @@ export function renderPaginationDots(
 }
 
 /**
+ * Renders the toggleable Overview Grid or Thumbnail Filmstrip inside `container`.
+ */
+export function renderThumbnailStrip(
+  container: HTMLElement,
+  slides: HTMLElement[],
+  activeIndex: number,
+  getCaption: (index: number) => string,
+  options?: {
+    mode?: 'grid' | 'filmstrip';
+    onSelect?: (index: number) => void;
+    createEl?: DomElementFactory;
+  },
+): void {
+  const create = options?.createEl ?? defaultCreateElement;
+  const mode = options?.mode ?? 'grid';
+  container.textContent = '';
+
+  slides.forEach((slide, idx) => {
+    const isActive = idx === activeIndex;
+    const caption = getCaption(idx);
+    const img = slide.querySelector('img');
+    const src = img?.currentSrc || img?.getAttribute('src') || '';
+
+    const item = create(container, 'button', {
+      className: isActive
+        ? `mdc-thumb mdc-thumb-${mode} mdc-thumb-active`
+        : `mdc-thumb mdc-thumb-${mode}`,
+      attrs: {
+        type: 'button',
+        'data-mdc-thumb': String(idx),
+        'aria-label': caption ? `Jump to slide ${idx + 1}: ${caption}` : `Jump to slide ${idx + 1}`,
+        ...(isActive ? { 'aria-current': 'true' } : {}),
+      },
+    });
+
+    const frame = create(item, 'span', { className: 'mdc-thumb-frame' });
+    if (src && !slide.querySelector('.mdc-unresolved')) {
+      create(frame, 'img', {
+        className: 'mdc-thumb-img',
+        attrs: {
+          src,
+          alt: '',
+          loading: 'lazy',
+          decoding: 'async',
+        },
+      });
+    } else {
+      create(frame, 'span', {
+        className: 'mdc-thumb-fallback',
+        text: String(idx + 1),
+      });
+    }
+
+    if (mode === 'grid') {
+      const label = create(item, 'span', { className: 'mdc-thumb-label', attrs: { dir: 'auto' } });
+      create(label, 'span', { className: 'mdc-thumb-num', text: `${idx + 1}` });
+      if (caption) {
+        create(label, 'span', { className: 'mdc-thumb-caption', text: caption });
+      }
+    }
+
+    if (options?.onSelect) {
+      const onSelect = options.onSelect;
+      item.addEventListener('click', (event) => {
+        event.stopPropagation();
+        onSelect(idx);
+      });
+    }
+  });
+}
+
+/**
  * Marks slides adjacent to `activeIndex` as eager so switching feels instantaneous.
  */
 export function preloadAdjacentSlides(slides: HTMLElement[], activeIdx: number): void {
-  const toPreload = [activeIdx - 1, activeIdx, activeIdx + 1];
+  const toPreload = [activeIdx - 1, activeIdx, activeIdx + 1, activeIdx + 2];
   for (const idx of toPreload) {
     const slide = slides[idx];
     if (!slide) {
@@ -279,6 +380,8 @@ export interface ScopedKeyboardHandlers {
   onFirst: () => void;
   onLast: () => void;
   onExpand?: () => void;
+  onToggleGrid?: () => void;
+  onEscape?: () => void;
   isBlocked?: () => boolean;
 }
 
@@ -305,7 +408,16 @@ export function attachScopedKeyboardHandler(
     } else if (event.key === 'End') {
       event.preventDefault();
       handlers.onLast();
-    } else if ((event.key === 'Enter' || event.key === ' ') && handlers.onExpand && event.target === root) {
+    } else if ((event.key === 'g' || event.key === 'G') && handlers.onToggleGrid) {
+      event.preventDefault();
+      handlers.onToggleGrid();
+    } else if (event.key === 'Escape' && handlers.onEscape) {
+      handlers.onEscape();
+    } else if (
+      (event.key === 'Enter' || event.key === ' ') &&
+      handlers.onExpand &&
+      event.target === root
+    ) {
       event.preventDefault();
       handlers.onExpand();
     }
@@ -313,6 +425,16 @@ export function attachScopedKeyboardHandler(
 
   root.addEventListener('keydown', onKeyDown);
   return () => root.removeEventListener('keydown', onKeyDown);
+}
+
+/**
+ * Clamps Lightbox zoom scale into `[1, 4]`.
+ */
+export function clampZoomScale(scale: number): number {
+  if (!Number.isFinite(scale)) {
+    return 1;
+  }
+  return Math.min(4, Math.max(1, Math.round(scale * 100) / 100));
 }
 
 export interface LightboxOptions {
@@ -323,6 +445,8 @@ export interface LightboxOptions {
   getCaption?: (slide: HTMLElement, img: HTMLImageElement | null) => string;
   createEl?: DomElementFactory;
   onClose?: () => void;
+  /** Optional host hook to push/pop Back-gesture scope (e.g. Obsidian Scope/history). */
+  enableHistoryBack?: boolean;
 }
 
 export interface LightboxHandle {
@@ -330,9 +454,11 @@ export interface LightboxHandle {
   close: () => void;
 }
 
+const ZOOM_PRESETS = [1, 1.5, 2, 3] as const;
+
 /**
- * Opens an accessible, swipe-enabled, safe-area-aware Lightbox modal.
- * Restores focus to the previously focused element on close.
+ * Opens an accessible, pan/zoom, pinch/swipe-to-dismiss Lightbox modal.
+ * Restores focus to the previously focused element on close and intercepts Back gesture.
  */
 export function openCarouselLightbox(options: LightboxOptions): LightboxHandle | null {
   const { slides, loop, onSync, onClose } = options;
@@ -347,8 +473,11 @@ export function openCarouselLightbox(options: LightboxOptions): LightboxHandle |
   const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
   let current = clampIndex(options.startIndex, total);
-  let zoomed = false;
+  let zoomScale = 1;
+  let panX = 0;
+  let panY = 0;
   let closed = false;
+  let pushedHistory = false;
 
   const overlay = create(document.body, 'div', {
     className: 'mdc-lightbox',
@@ -368,10 +497,25 @@ export function openCarouselLightbox(options: LightboxOptions): LightboxHandle |
 
   const actions = create(bar, 'div', { className: 'mdc-lightbox-actions' });
   const counterEl = create(actions, 'span', { className: 'mdc-lightbox-counter' });
-  const zoomBtn = create(actions, 'button', {
+  const zoomOutBtn = create(actions, 'button', {
+    className: 'mdc-lightbox-btn mdc-lightbox-icon-btn',
+    text: '−',
+    attrs: { type: 'button', 'aria-label': 'Zoom out', title: 'Zoom out (-)' },
+  });
+  const zoomResetBtn = create(actions, 'button', {
     className: 'mdc-lightbox-btn',
-    text: '100%',
-    attrs: { type: 'button', title: 'Toggle fit / actual size zoom' },
+    text: 'Fit',
+    attrs: { type: 'button', 'aria-label': 'Reset zoom', title: 'Reset zoom (0)' },
+  });
+  const zoomInBtn = create(actions, 'button', {
+    className: 'mdc-lightbox-btn mdc-lightbox-icon-btn',
+    text: '+',
+    attrs: { type: 'button', 'aria-label': 'Zoom in', title: 'Zoom in (+)' },
+  });
+  const copyBtn = create(actions, 'button', {
+    className: 'mdc-lightbox-btn mdc-lightbox-copy-btn',
+    text: 'Copy',
+    attrs: { type: 'button', 'aria-label': 'Copy image', title: 'Copy image to clipboard' },
   });
   const closeBtn = create(actions, 'button', {
     className: 'mdc-lightbox-btn',
@@ -393,8 +537,53 @@ export function openCarouselLightbox(options: LightboxOptions): LightboxHandle |
     attrs: { type: 'button', 'aria-label': 'Next image' },
   });
 
+  const applyTransform = (opacity = 1): void => {
+    overlay.style.setProperty('--mdc-lb-scale', String(zoomScale));
+    overlay.style.setProperty('--mdc-lb-x', `${Math.round(panX)}px`);
+    overlay.style.setProperty('--mdc-lb-y', `${Math.round(panY)}px`);
+    overlay.style.setProperty('--mdc-lb-opacity', String(Math.max(0.25, Math.min(1, opacity))));
+    overlay.classList.toggle('mdc-lightbox-zoomed', zoomScale > 1);
+    zoomResetBtn.textContent = zoomScale === 1 ? 'Fit' : `${Math.round(zoomScale * 100)}%`;
+  };
+
+  const resetZoom = (): void => {
+    zoomScale = 1;
+    panX = 0;
+    panY = 0;
+    applyTransform(1);
+  };
+
+  const setZoom = (nextScale: number): void => {
+    zoomScale = clampZoomScale(nextScale);
+    if (zoomScale === 1) {
+      panX = 0;
+      panY = 0;
+    }
+    applyTransform(1);
+  };
+
+  const cycleZoom = (): void => {
+    if (zoomScale < 1.5) {
+      setZoom(2);
+    } else {
+      resetZoom();
+    }
+  };
+
+  const stepZoom = (dir: 1 | -1): void => {
+    if (dir === 1) {
+      const next = ZOOM_PRESETS.find((z) => z > zoomScale + 0.01) ?? 4;
+      setZoom(next);
+    } else {
+      const reversed = [...ZOOM_PRESETS].reverse();
+      const prev = reversed.find((z) => z < zoomScale - 0.01) ?? 1;
+      setZoom(prev);
+    }
+  };
+
   const renderSlide = (nextIdx: number): void => {
     current = clampIndex(nextIdx, total);
+    resetZoom();
     onSync(current);
     const slide = slides[current];
     const img = slide?.querySelector('img') ?? null;
@@ -403,7 +592,9 @@ export function openCarouselLightbox(options: LightboxOptions): LightboxHandle |
       imgEl.alt = img.alt || '';
     }
     const caption = options.getCaption
-      ? (slide ? options.getCaption(slide, img) : '')
+      ? slide
+        ? options.getCaption(slide, img)
+        : ''
       : (slide?.getAttribute('data-mdc-caption') ?? img?.alt ?? '');
     captionEl.textContent = caption;
     counterEl.textContent = `${current + 1} / ${total}`;
@@ -411,14 +602,177 @@ export function openCarouselLightbox(options: LightboxOptions): LightboxHandle |
     nextBtn.disabled = total <= 1 || (!loop && current === total - 1);
   };
 
-  const toggleZoom = (event?: MouseEvent): void => {
-    event?.stopPropagation();
-    zoomed = !zoomed;
-    overlay.classList.toggle('mdc-lightbox-zoomed', zoomed);
-    zoomBtn.textContent = zoomed ? 'Fit' : '100%';
+  const copyCurrentImage = async (event: MouseEvent): Promise<void> => {
+    event.stopPropagation();
+    const src = imgEl.currentSrc || imgEl.src;
+    if (!src || !navigator.clipboard) {
+      return;
+    }
+    try {
+      const ClipboardItemCtor = (
+        window as unknown as {
+          ClipboardItem?: new (items: Record<string, Blob>) => ClipboardItem;
+        }
+      ).ClipboardItem;
+      if (ClipboardItemCtor && typeof navigator.clipboard.write === 'function') {
+        const res = await fetch(src);
+        const blob = await res.blob();
+        const pngOrBlob = blob.type === 'image/png' ? blob : blob;
+        await navigator.clipboard.write([new ClipboardItemCtor({ [pngOrBlob.type]: pngOrBlob })]);
+      } else if (typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(src);
+      }
+      copyBtn.textContent = 'Copied';
+      window.setTimeout(() => {
+        if (!closed) {
+          copyBtn.textContent = 'Copy';
+        }
+      }, 1400);
+    } catch {
+      copyBtn.textContent = 'Unavailable';
+      window.setTimeout(() => {
+        if (!closed) {
+          copyBtn.textContent = 'Copy';
+        }
+      }, 1400);
+    }
   };
 
-  let detachSwipe: (() => void) | null = null;
+  // Back-gesture handling (Android hardware Back / browser Back closes Lightbox cleanly).
+  const onPopState = (): void => {
+    if (!closed) {
+      pushedHistory = false;
+      close();
+    }
+  };
+
+  if (options.enableHistoryBack !== false) {
+    try {
+      window.history.pushState({ __mdcLightbox: true }, '');
+      pushedHistory = true;
+      window.addEventListener('popstate', onPopState);
+    } catch {
+      pushedHistory = false;
+    }
+  }
+
+  // Panning, swipe-down dismiss, double-tap zoom, and pinch-to-zoom state
+  const activePointers = new Map<number, { x: number; y: number }>();
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
+  let initialPinchDist = 0;
+  let initialPinchZoom = 1;
+  let lastTapTime = 0;
+
+  const onPointerDown = (event: PointerEvent): void => {
+    activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (activePointers.size === 2) {
+      const pts = Array.from(activePointers.values());
+      if (pts[0] && pts[1]) {
+        initialPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        initialPinchZoom = zoomScale;
+      }
+      return;
+    }
+    if (event.isPrimary) {
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      dragOriginX = panX;
+      dragOriginY = panY;
+      if (zoomScale > 1) {
+        overlay.classList.add('mdc-lightbox-grabbing');
+      }
+    }
+  };
+
+  const onPointerMove = (event: PointerEvent): void => {
+    if (!activePointers.has(event.pointerId)) {
+      return;
+    }
+    activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+    if (activePointers.size === 2 && initialPinchDist > 0) {
+      const pts = Array.from(activePointers.values());
+      if (pts[0] && pts[1]) {
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        zoomScale = clampZoomScale((dist / initialPinchDist) * initialPinchZoom);
+        applyTransform(1);
+      }
+      return;
+    }
+
+    if (!event.isPrimary || activePointers.size !== 1) {
+      return;
+    }
+
+    const dx = event.clientX - dragStartX;
+    const dy = event.clientY - dragStartY;
+
+    if (zoomScale > 1) {
+      panX = dragOriginX + dx;
+      panY = dragOriginY + dy;
+      applyTransform(1);
+    } else if (dy > 12 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+      panY = dy;
+      applyTransform(1 - Math.min(0.65, dy / 360));
+    }
+  };
+
+  const onPointerEnd = (event: PointerEvent): void => {
+    const wasSingle = activePointers.size === 1;
+    activePointers.delete(event.pointerId);
+    overlay.classList.remove('mdc-lightbox-grabbing');
+
+    if (activePointers.size < 2) {
+      initialPinchDist = 0;
+    }
+
+    if (!wasSingle || !event.isPrimary) {
+      return;
+    }
+
+    const dx = event.clientX - dragStartX;
+    const dy = event.clientY - dragStartY;
+
+    if (zoomScale === 1) {
+      // Vertical swipe-down to dismiss
+      if (dy >= 90 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+        close();
+        return;
+      }
+      panY = 0;
+      applyTransform(1);
+
+      // Horizontal swipe to navigate
+      if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        event.stopPropagation();
+        renderSlide(dx < 0 ? nextIndex(current, total, loop) : prevIndex(current, total, loop));
+        return;
+      }
+
+      // Double-tap zoom (touch)
+      if (event.pointerType === 'touch' && Math.abs(dx) < 10 && Math.abs(dy) < 10) {
+        const now = Date.now();
+        if (now - lastTapTime < 280) {
+          cycleZoom();
+          lastTapTime = 0;
+        } else {
+          lastTapTime = now;
+        }
+      }
+    }
+  };
+
+  const onWheel = (event: WheelEvent): void => {
+    if (!event.ctrlKey && !event.metaKey) {
+      return;
+    }
+    event.preventDefault();
+    const factor = event.deltaY < 0 ? 1.2 : 0.84;
+    setZoom(zoomScale * factor);
+  };
 
   const close = (): void => {
     if (closed) {
@@ -427,7 +781,22 @@ export function openCarouselLightbox(options: LightboxOptions): LightboxHandle |
     closed = true;
     document.removeEventListener('keydown', onKeyDown);
     overlay.removeEventListener('click', onBackdropClick);
-    detachSwipe?.();
+    stage.removeEventListener('pointerdown', onPointerDown);
+    stage.removeEventListener('pointermove', onPointerMove);
+    stage.removeEventListener('pointerup', onPointerEnd);
+    stage.removeEventListener('pointercancel', onPointerEnd);
+    stage.removeEventListener('wheel', onWheel);
+    window.removeEventListener('popstate', onPopState);
+    if (pushedHistory) {
+      pushedHistory = false;
+      try {
+        if (window.history.state?.__mdcLightbox) {
+          window.history.back();
+        }
+      } catch {
+        // Ignore history cleanup errors.
+      }
+    }
     overlay.remove();
     onClose?.();
     if (previousFocus?.isConnected) {
@@ -445,6 +814,15 @@ export function openCarouselLightbox(options: LightboxOptions): LightboxHandle |
     } else if (event.key === 'ArrowRight') {
       event.preventDefault();
       renderSlide(nextIndex(current, total, loop));
+    } else if (event.key === '+' || event.key === '=') {
+      event.preventDefault();
+      stepZoom(1);
+    } else if (event.key === '-' || event.key === '_') {
+      event.preventDefault();
+      stepZoom(-1);
+    } else if (event.key === '0') {
+      event.preventDefault();
+      resetZoom();
     }
   };
 
@@ -456,34 +834,43 @@ export function openCarouselLightbox(options: LightboxOptions): LightboxHandle |
 
   document.addEventListener('keydown', onKeyDown);
   overlay.addEventListener('click', onBackdropClick);
-  closeBtn.addEventListener('click', (event) => {
-    event.stopPropagation();
+  stage.addEventListener('pointerdown', onPointerDown);
+  stage.addEventListener('pointermove', onPointerMove);
+  stage.addEventListener('pointerup', onPointerEnd);
+  stage.addEventListener('pointercancel', onPointerEnd);
+  stage.addEventListener('wheel', onWheel, { passive: false });
+
+  closeBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
     close();
   });
-  zoomBtn.addEventListener('click', toggleZoom);
-  imgEl.addEventListener('click', toggleZoom);
-  prevBtn.addEventListener('click', (event) => {
-    event.stopPropagation();
+  zoomInBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    stepZoom(1);
+  });
+  zoomOutBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    stepZoom(-1);
+  });
+  zoomResetBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    resetZoom();
+  });
+  copyBtn.addEventListener('click', (e) => {
+    void copyCurrentImage(e);
+  });
+  imgEl.addEventListener('dblclick', (e) => {
+    e.stopPropagation();
+    cycleZoom();
+  });
+  prevBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
     renderSlide(prevIndex(current, total, loop));
   });
-  nextBtn.addEventListener('click', (event) => {
-    event.stopPropagation();
+  nextBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
     renderSlide(nextIndex(current, total, loop));
   });
-
-  detachSwipe = attachSwipeHandler(
-    stage,
-    () => {
-      if (!zoomed) {
-        renderSlide(nextIndex(current, total, loop));
-      }
-    },
-    () => {
-      if (!zoomed) {
-        renderSlide(prevIndex(current, total, loop));
-      }
-    },
-  );
 
   renderSlide(current);
   overlay.focus();

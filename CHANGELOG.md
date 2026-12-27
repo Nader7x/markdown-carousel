@@ -4,6 +4,20 @@ All notable changes to **Markdown Carousel** (VS Code + Obsidian) are documented
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (strict `X.Y.Z` tags without a leading `v`, as required by Obsidian & BRAT).
 
+## [0.2.0] - 2026-12-27
+
+### Added
+- Toggleable **Overview Grid** (`⊞` button + `G` shortcut) and optional **Thumbnail Filmstrip** (`filmstrip` flag / `showFilmstrip` setting).
+- Upgraded **Lightbox** with **Fit / 150% / 200% / 300% / 400% zoom**, `Ctrl`/`Cmd`+wheel zoom, click-and-drag panning, keyboard shortcuts (`+`, `-`, `0`), and **Copy Image** quick action.
+- Mobile touch Lightbox upgrades: two-finger **pinch-to-zoom**, **double-tap zoom**, **vertical swipe-down-to-dismiss**, and Android/browser **Back-gesture** dismissal via history state.
+- Responsive side-by-side **2-Up slide layout** (`layout=2up`) with automatic 1-up container-query fallback below `720px` and `1–2 / N` range counter.
+- **Insert Carousel from Folder** command in both VS Code (Command Palette + Explorer folder context menu) and Obsidian (fuzzy vault folder picker respecting link preferences).
+- Reload-persistent slide position (`rememberSlidePosition` setting, bounded 200-entry LRU store in VS Code `sessionStorage` and Obsidian `localStorage`).
+
+### Fixed
+- Replaced `aria-label` on `.mdc-slide` with `aria-labelledby` + `.mdc-sr-only` text to eliminate Obsidian's native floating blue `Slide X of Y` hover tooltip over images while keeping full screen-reader support.
+- Added mobile GPU tuning (`contain: layout style` and lighter `backdrop-filter: blur(10px)` on glass themes) for smooth scrolling across large multi-carousel notes.
+
 ## [0.1.2] - 2026-12-27
 
 ### Added

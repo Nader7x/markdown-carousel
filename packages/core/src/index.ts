@@ -9,6 +9,7 @@ export {
   extractHeadingCaption,
   parseCarouselSource,
   type CarouselTheme,
+  type CarouselLayout,
   type CarouselInfoFlags,
   type ParsedSlide,
   type ParsedCarousel,
@@ -40,10 +41,14 @@ export {
   UNRESOLVED_MESSAGES,
   defaultCreateElement,
   renderUnresolvedCard,
+  getEffectivePageSize,
+  formatSlideCounter,
   renderPaginationDots,
+  renderThumbnailStrip,
   preloadAdjacentSlides,
   attachSwipeHandler,
   attachScopedKeyboardHandler,
+  clampZoomScale,
   openCarouselLightbox,
   type UnresolvedReason,
   type UnresolvedMeta,
@@ -54,3 +59,21 @@ export {
   type LightboxOptions,
   type LightboxHandle,
 } from './controller/index.js';
+
+export {
+  naturalCompareFilenames,
+  filenameToCaption,
+  buildCarouselMarkdownFromFiles,
+  type CarouselFolderItem,
+  type BuildCarouselMarkdownOptions,
+} from './folder.js';
+
+export {
+  DEFAULT_MAX_PERSISTED_ENTRIES,
+  DEFAULT_STORAGE_KEY,
+  BoundedSlideStateStore,
+  loadPersistedSlideState,
+  savePersistedSlideState,
+  clearPersistedSlideState,
+  type StorageLike,
+} from './persistence.js';

@@ -2,13 +2,17 @@ import { type App, MarkdownRenderChild, MarkdownRenderer, Platform } from 'obsid
 import {
   attachScopedKeyboardHandler,
   attachSwipeHandler,
+  type BoundedSlideStateStore,
   clampIndex,
   computeCarouselFingerprint,
+  formatSlideCounter,
+  getEffectivePageSize,
   nextIndex,
   openCarouselLightbox,
   parseCarouselSource,
   prevIndex,
   renderPaginationDots,
+  renderThumbnailStrip,
   renderUnresolvedCard,
   rewriteMarkdownImageTargets,
   type DomElementFactory,
@@ -114,10 +118,13 @@ export class CarouselRenderChild extends MarkdownRenderChild {
   private readonly showCaptions: boolean;
   private readonly showCounter: boolean;
   private readonly enableLightbox: boolean;
+  private readonly showFilmstrip: boolean;
+  private readonly layout: string;
   private readonly maxDots: number;
   private readonly theme: string;
   private readonly hasThemeOverride: boolean;
   private readonly carouselKey: string;
+  private readonly fingerprint: string;
 
   private activeIndex = 0;
   private disposed = false;
@@ -125,6 +132,9 @@ export class CarouselRenderChild extends MarkdownRenderChild {
   private prevBtn: HTMLButtonElement | null = null;
   private nextBtn: HTMLButtonElement | null = null;
   private dotsContainer: HTMLElement | null = null;
+  private viewportEl: HTMLElement | null = null;
+  private gridEl: HTMLElement | null = null;
+  private filmstripEl: HTMLElement | null = null;
   private captionEl: HTMLElement | null = null;
   private counterEl: HTMLElement | null = null;
   private expandBtn: HTMLButtonElement | null = null;
@@ -142,6 +152,8 @@ export class CarouselRenderChild extends MarkdownRenderChild {
     private readonly stateStore: Map<string, number>,
     ordinal = 0,
     info?: string,
+    private readonly persistedStore?: BoundedSlideStateStore,
+    private readonly onPersist?: () => void,
   ) {
     super(containerEl);
 
@@ -151,15 +163,21 @@ export class CarouselRenderChild extends MarkdownRenderChild {
     this.showCaptions = parsed.flags.showCaptions ?? settings.showCaptions;
     this.showCounter = settings.showCounter;
     this.enableLightbox = settings.enableLightbox;
+    this.showFilmstrip = parsed.flags.showFilmstrip ?? settings.showFilmstrip;
+    this.layout = parsed.flags.layout ?? 'single';
     this.maxDots = Math.max(3, Math.trunc(settings.maxDots || 16));
     this.hasThemeOverride = Boolean(parsed.flags.theme);
     this.theme = parsed.flags.theme ?? settings.theme ?? 'auto';
 
-    const fingerprint = computeCarouselFingerprint(source, ordinal);
-    this.carouselKey = `${sourcePath}::${fingerprint}`;
+    this.fingerprint = computeCarouselFingerprint(source, ordinal);
+    this.carouselKey = `${sourcePath}::${this.fingerprint}`;
 
-    const saved = this.stateStore.get(this.carouselKey);
-    const startIdx = saved !== undefined ? saved : (parsed.flags.startIndex ?? 0);
+    const sessionSaved = this.stateStore.get(this.carouselKey);
+    const persistedSaved =
+      sessionSaved === undefined && this.settings.rememberSlidePosition
+        ? this.persistedStore?.get(this.carouselKey)
+        : undefined;
+    const startIdx = sessionSaved ?? persistedSaved ?? parsed.flags.startIndex ?? 0;
     this.activeIndex = clampIndex(startIdx, this.slides.length);
   }
 
@@ -190,6 +208,11 @@ export class CarouselRenderChild extends MarkdownRenderChild {
     root.setAttribute('data-mdc-carousel', '');
     root.setAttribute('data-mdc-id', this.carouselKey);
     root.setAttribute('data-mdc-slide-count', String(this.slides.length));
+    if (this.layout === '2up') {
+      root.setAttribute('data-mdc-layout', '2up');
+    } else {
+      root.removeAttribute('data-mdc-layout');
+    }
     if (this.hasThemeOverride) {
       root.setAttribute('data-mdc-theme-override', 'true');
     } else {
@@ -226,23 +249,45 @@ export class CarouselRenderChild extends MarkdownRenderChild {
     });
 
     const viewport = root.createDiv({ cls: 'mdc-viewport' });
+    this.viewportEl = viewport;
+
     this.slides.forEach((slide, idx) => {
       const slideClasses = slide.isSingleImage
         ? 'mdc-slide mdc-slide-image mdc-slide-render-host'
         : 'mdc-slide mdc-slide-rich mdc-slide-render-host';
+      // Use aria-labelledby with visually hidden text so Obsidian does NOT render
+      // its native floating blue `aria-label` tooltip over the entire slide image.
+      const labelId = `${this.fingerprint}-sl-${idx}`;
       const slideEl = viewport.createDiv({
         cls: slideClasses,
         attr: {
           role: 'group',
           'aria-roledescription': 'slide',
-          'aria-label': `Slide ${idx + 1} of ${this.slides.length}`,
+          'aria-labelledby': labelId,
           'data-mdc-slide': String(idx),
           ...(slide.caption ? { 'data-mdc-caption': slide.caption } : {}),
         },
       });
+      slideEl.createSpan({
+        cls: 'mdc-sr-only',
+        text: `Slide ${idx + 1} of ${this.slides.length}`,
+        attr: { id: labelId },
+      });
       slideEl.hidden = idx !== this.activeIndex;
       this.slideEls.push(slideEl);
     });
+
+    this.gridEl = root.createDiv({
+      cls: 'mdc-overview-grid',
+      attr: { 'data-mdc-grid': '' },
+    });
+    this.gridEl.hidden = true;
+
+    this.filmstripEl = root.createDiv({
+      cls: 'mdc-filmstrip',
+      attr: { 'data-mdc-filmstrip': '' },
+    });
+    this.filmstripEl.hidden = !this.showFilmstrip;
 
     if (this.showCaptions || this.showCounter || this.enableLightbox) {
       const footer = root.createDiv({ cls: 'mdc-footer' });
@@ -255,6 +300,22 @@ export class CarouselRenderChild extends MarkdownRenderChild {
         this.counterEl = meta.createSpan({
           cls: 'mdc-counter',
           attr: { 'data-mdc-counter': '' },
+        });
+      }
+      if (this.slides.length > 1) {
+        const gridBtn = meta.createEl('button', {
+          cls: 'mdc-expand-btn',
+          text: '⊞',
+          attr: {
+            type: 'button',
+            'aria-label': 'Toggle overview grid (G)',
+            title: 'Overview grid (G)',
+            'data-mdc-grid-toggle': '',
+          },
+        });
+        gridBtn.addEventListener('click', (event: MouseEvent) => {
+          event.stopPropagation();
+          this.toggleOverviewGrid();
         });
       }
       if (this.enableLightbox) {
@@ -273,11 +334,11 @@ export class CarouselRenderChild extends MarkdownRenderChild {
 
     this.prevBtn.addEventListener('click', (event: MouseEvent) => {
       event.stopPropagation();
-      this.setSlide(prevIndex(this.activeIndex, this.slides.length, this.loop));
+      this.step(-1);
     });
     this.nextBtn.addEventListener('click', (event: MouseEvent) => {
       event.stopPropagation();
-      this.setSlide(nextIndex(this.activeIndex, this.slides.length, this.loop));
+      this.step(1);
     });
     this.expandBtn?.addEventListener('click', (event: MouseEvent) => {
       event.stopPropagation();
@@ -285,22 +346,77 @@ export class CarouselRenderChild extends MarkdownRenderChild {
     });
 
     this.detachKeyboard = attachScopedKeyboardHandler(root, {
-      onPrev: () => this.setSlide(prevIndex(this.activeIndex, this.slides.length, this.loop)),
-      onNext: () => this.setSlide(nextIndex(this.activeIndex, this.slides.length, this.loop)),
+      onPrev: () => this.step(-1),
+      onNext: () => this.step(1),
       onFirst: () => this.setSlide(0),
       onLast: () => this.setSlide(this.slides.length - 1),
+      onToggleGrid: () => this.toggleOverviewGrid(),
+      onEscape: () => this.toggleOverviewGrid(false),
       onExpand: this.enableLightbox ? () => this.openLightbox(this.activeIndex) : undefined,
       isBlocked: () => this.lightboxHandle !== null,
     });
 
     this.detachSwipe = attachSwipeHandler(
       viewport,
-      () => this.setSlide(nextIndex(this.activeIndex, this.slides.length, this.loop)),
-      () => this.setSlide(prevIndex(this.activeIndex, this.slides.length, this.loop)),
+      () => this.step(1),
+      () => this.step(-1),
       { stopPropagationOnSwipe: true },
     );
 
     this.setSlide(this.activeIndex);
+  }
+
+  private getPageSize(): 1 | 2 {
+    return getEffectivePageSize(this.containerEl, this.layout);
+  }
+
+  private step(dir: 1 | -1): void {
+    const total = this.slides.length;
+    if (this.getPageSize() === 2) {
+      const target = dir === 1 ? this.activeIndex + 2 : this.activeIndex - 2;
+      if (dir === 1 && target >= total) {
+        this.setSlide(this.loop ? 0 : Math.max(0, total - 2));
+      } else if (dir === -1 && target < 0) {
+        this.setSlide(this.loop ? Math.max(0, total - 2) : 0);
+      } else {
+        this.setSlide(target);
+      }
+      return;
+    }
+    this.setSlide(
+      dir === 1
+        ? nextIndex(this.activeIndex, total, this.loop)
+        : prevIndex(this.activeIndex, total, this.loop),
+    );
+  }
+
+  public toggleOverviewGrid(forceState?: boolean): void {
+    if (!this.gridEl || !this.viewportEl) {
+      return;
+    }
+    const show = forceState ?? this.gridEl.hidden;
+    this.gridEl.hidden = !show;
+    this.viewportEl.hidden = show;
+    if (show) {
+      // Ensure thumbnails are rendered before building the grid.
+      for (let i = 0; i < this.slides.length; i += 1) {
+        this.ensureSlideRendered(i);
+      }
+      renderThumbnailStrip(
+        this.gridEl,
+        this.slideEls,
+        this.activeIndex,
+        (idx) => this.slides[idx]?.caption ?? '',
+        {
+          mode: 'grid',
+          createEl: obsidianCreateEl,
+          onSelect: (idx) => {
+            this.setSlide(idx);
+            this.toggleOverviewGrid(false);
+          },
+        },
+      );
+    }
   }
 
   private renderDots(): void {
@@ -314,6 +430,24 @@ export class CarouselRenderChild extends MarkdownRenderChild {
       this.maxDots,
       (idx) => this.slides[idx]?.caption ?? '',
       {
+        createEl: obsidianCreateEl,
+        onSelect: (idx) => this.setSlide(idx),
+      },
+    );
+  }
+
+  private renderFilmstrip(): void {
+    if (!this.filmstripEl || !this.showFilmstrip) {
+      return;
+    }
+    this.filmstripEl.hidden = false;
+    renderThumbnailStrip(
+      this.filmstripEl,
+      this.slideEls,
+      this.activeIndex,
+      (idx) => this.slides[idx]?.caption ?? '',
+      {
+        mode: 'filmstrip',
         createEl: obsidianCreateEl,
         onSelect: (idx) => this.setSlide(idx),
       },
@@ -400,6 +534,9 @@ export class CarouselRenderChild extends MarkdownRenderChild {
       if (idx === this.activeIndex) {
         this.syncExpandVisibility();
       }
+      if (this.showFilmstrip) {
+        this.renderFilmstrip();
+      }
     });
   }
 
@@ -421,6 +558,12 @@ export class CarouselRenderChild extends MarkdownRenderChild {
       this.blobUrls.push(objectUrl);
 
       slideEl.empty();
+      const labelId = `${this.fingerprint}-sl-${idx}`;
+      slideEl.createSpan({
+        cls: 'mdc-sr-only',
+        text: `Slide ${idx + 1} of ${this.slides.length}`,
+        attr: { id: labelId },
+      });
       const p = slideEl.createEl('p');
       p.createEl('img', {
         attr: {
@@ -430,6 +573,9 @@ export class CarouselRenderChild extends MarkdownRenderChild {
         },
       });
       this.bindSlideImages(slideEl, idx);
+      if (this.showFilmstrip) {
+        this.renderFilmstrip();
+      }
     } catch (error) {
       if (!this.disposed) {
         const reason = error instanceof ExternalFileError ? error.reason : 'missing';
@@ -514,30 +660,45 @@ export class CarouselRenderChild extends MarkdownRenderChild {
     }
     this.activeIndex = clampIndex(newIndex, total);
     this.stateStore.set(this.carouselKey, this.activeIndex);
+    if (this.settings.rememberSlidePosition && this.persistedStore) {
+      this.persistedStore.set(this.carouselKey, this.activeIndex);
+      this.onPersist?.();
+    }
+
+    const pageSize = this.getPageSize();
+    const is2Up = pageSize === 2;
+    this.viewportEl?.classList.toggle('mdc-viewport-2up', is2Up);
 
     this.slideEls.forEach((slideEl, idx) => {
-      const isActive = idx === this.activeIndex;
-      slideEl.hidden = !isActive;
-      slideEl.setAttribute('data-active', isActive ? 'true' : 'false');
+      const isVisible = is2Up
+        ? idx === this.activeIndex || (idx === this.activeIndex + 1 && idx < total)
+        : idx === this.activeIndex;
+      slideEl.hidden = !isVisible;
+      slideEl.setAttribute('data-active', isVisible ? 'true' : 'false');
     });
 
     if (this.prevBtn) {
       this.prevBtn.disabled = total <= 1 || (!this.loop && this.activeIndex === 0);
     }
     if (this.nextBtn) {
-      this.nextBtn.disabled = total <= 1 || (!this.loop && this.activeIndex === total - 1);
+      const atEnd = is2Up ? this.activeIndex + 2 >= total : this.activeIndex >= total - 1;
+      this.nextBtn.disabled = total <= 1 || (!this.loop && atEnd);
     }
     if (this.captionEl && this.showCaptions) {
-      this.captionEl.textContent = this.slides[this.activeIndex]?.caption ?? '';
+      this.captionEl.textContent = is2Up ? '' : (this.slides[this.activeIndex]?.caption ?? '');
     }
     if (this.counterEl && this.showCounter) {
-      this.counterEl.textContent = `${this.activeIndex + 1} / ${total}`;
+      this.counterEl.textContent = formatSlideCounter(this.activeIndex, total, pageSize);
     }
 
     this.renderDots();
+    this.renderFilmstrip();
     this.ensureSlideRendered(this.activeIndex);
     this.ensureSlideRendered(this.activeIndex - 1);
     this.ensureSlideRendered(this.activeIndex + 1);
+    if (is2Up) {
+      this.ensureSlideRendered(this.activeIndex + 2);
+    }
     this.syncExpandVisibility();
   }
 
@@ -548,7 +709,7 @@ export class CarouselRenderChild extends MarkdownRenderChild {
       startIndex,
       loop: this.loop,
       onSync: (idx) => this.setSlide(idx),
-      getCaption: (_slide, _img) => this.slides[this.activeIndex]?.caption ?? '',
+      getCaption: () => this.slides[this.activeIndex]?.caption ?? '',
       createEl: obsidianCreateEl,
       onClose: () => {
         this.lightboxHandle = null;

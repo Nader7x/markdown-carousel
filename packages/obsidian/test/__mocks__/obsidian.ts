@@ -31,3 +31,5 @@ export const Platform = {
 export class Plugin {}
 export class PluginSettingTab {}
 export class Setting {}
+export class FuzzySuggestModal {}
+export class MarkdownView {}

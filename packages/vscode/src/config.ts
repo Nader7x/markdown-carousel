@@ -10,6 +10,8 @@ export interface CarouselConfig {
   resolveExternalLocalImages: boolean;
   maxInlineImageSizeMB: number;
   theme: CarouselTheme;
+  showFilmstrip: boolean;
+  rememberSlidePosition: boolean;
 }
 
 export const DEFAULT_CAROUSEL_CONFIG: CarouselConfig = {
@@ -22,4 +24,6 @@ export const DEFAULT_CAROUSEL_CONFIG: CarouselConfig = {
   resolveExternalLocalImages: true,
   maxInlineImageSizeMB: 15,
   theme: 'auto',
+  showFilmstrip: false,
+  rememberSlidePosition: true,
 };

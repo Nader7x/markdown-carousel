@@ -1,6 +1,8 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import * as vscode from 'vscode';
 import type { MarkdownIt } from 'markdown-it';
+import { buildCarouselMarkdownFromFiles } from '@markdown-carousel/core';
 import { DEFAULT_CAROUSEL_CONFIG, type CarouselConfig } from './config.js';
 import { createCarouselMarkdownItPlugin } from './markdownItPlugin.js';
 import { LocalImageCache } from './pathResolver.js';
@@ -23,6 +25,11 @@ function readConfig(): CarouselConfig {
       DEFAULT_CAROUSEL_CONFIG.maxInlineImageSizeMB,
     ),
     theme: cfg.get<CarouselConfig['theme']>('theme', DEFAULT_CAROUSEL_CONFIG.theme),
+    showFilmstrip: cfg.get<boolean>('showFilmstrip', DEFAULT_CAROUSEL_CONFIG.showFilmstrip),
+    rememberSlidePosition: cfg.get<boolean>(
+      'rememberSlidePosition',
+      DEFAULT_CAROUSEL_CONFIG.rememberSlidePosition,
+    ),
   };
 }
 
@@ -56,6 +63,73 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push({
     dispose: () => cache.clear(),
   });
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('markdownCarousel.insertFromFolder', async (folderUri?: vscode.Uri) => {
+      const editor = vscode.window.activeTextEditor;
+      if (editor?.document.languageId !== 'markdown') {
+        void vscode.window.showWarningMessage(
+          'Open a Markdown file first to insert a carousel block.',
+        );
+        return;
+      }
+
+      let targetFolder = folderUri;
+      if (!targetFolder) {
+        const picked = await vscode.window.showOpenDialog({
+          canSelectFiles: false,
+          canSelectFolders: true,
+          canSelectMany: false,
+          openLabel: 'Insert Carousel from Folder',
+          defaultUri:
+            editor.document.uri.scheme === 'file'
+              ? vscode.Uri.file(path.dirname(editor.document.uri.fsPath))
+              : undefined,
+        });
+        targetFolder = picked?.[0];
+      }
+
+      if (targetFolder?.scheme !== 'file') {
+        return;
+      }
+
+      const folderPath = targetFolder.fsPath;
+      const docDir =
+        editor.document.uri.scheme === 'file'
+          ? path.dirname(editor.document.uri.fsPath)
+          : undefined;
+
+      let entries: fs.Dirent[];
+      try {
+        entries = fs.readdirSync(folderPath, { withFileTypes: true });
+      } catch (err) {
+        void vscode.window.showErrorMessage(`Failed to read folder: ${String(err)}`);
+        return;
+      }
+
+      const items = entries
+        .filter((e) => e.isFile())
+        .map((e) => {
+          const fullPath = path.join(folderPath, e.name);
+          let target = fullPath.split(path.sep).join('/');
+          if (docDir) {
+            const rel = path.relative(docDir, fullPath).split(path.sep).join('/');
+            target = rel.startsWith('.') ? rel : `./${rel}`;
+          }
+          return { name: e.name, target };
+        });
+
+      const markdown = buildCarouselMarkdownFromFiles(items);
+      if (!markdown) {
+        void vscode.window.showInformationMessage('No supported image files found in that folder.');
+        return;
+      }
+
+      await editor.edit((editBuilder) => {
+        editBuilder.insert(editor.selection.active, `${markdown}\n`);
+      });
+    }),
+  );
 
   const plugin = createCarouselMarkdownItPlugin({
     getConfig: readConfig,

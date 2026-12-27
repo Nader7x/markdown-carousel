@@ -2,12 +2,17 @@ import {
   attachScopedKeyboardHandler,
   attachSwipeHandler,
   clampIndex,
+  formatSlideCounter,
+  getEffectivePageSize,
+  loadPersistedSlideState,
   nextIndex,
   openCarouselLightbox,
   preloadAdjacentSlides,
   prevIndex,
   renderPaginationDots,
+  renderThumbnailStrip,
   renderUnresolvedCard,
+  savePersistedSlideState,
   type LightboxHandle,
 } from '@markdown-carousel/core';
 
@@ -21,6 +26,17 @@ if (!win.__mdcSlideState) {
 }
 const slideState: Record<string, number> = win.__mdcSlideState;
 
+// Safe persistence: never call acquireVsCodeApi() because VS Code's built-in Markdown
+// preview webview already owns it. Use bounded sessionStorage with graceful fallback.
+function getSafeSessionStorage(): Storage | null {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+const persistedStore = loadPersistedSlideState(getSafeSessionStorage());
 let activeLightbox: LightboxHandle | null = null;
 
 function openLightboxForCarousel(
@@ -69,13 +85,21 @@ function getCarouselMeta(root: HTMLElement) {
   const showCaptions = root.getAttribute('data-mdc-show-captions') !== 'false';
   const showCounter = root.getAttribute('data-mdc-show-counter') !== 'false';
   const enableLightbox = root.getAttribute('data-mdc-enable-lightbox') !== 'false';
+  const showFilmstrip = root.getAttribute('data-mdc-filmstrip') === 'true';
+  const rememberPosition = root.getAttribute('data-mdc-remember') !== 'false';
+  const layout = root.getAttribute('data-mdc-layout');
   const maxDots = Number.parseInt(root.getAttribute('data-mdc-max-dots') ?? '16', 10) || 16;
   const fallbackStart = Number.parseInt(root.getAttribute('data-mdc-initial-index') ?? '0', 10) || 0;
-  const saved =
-    carouselId && typeof slideState[carouselId] === 'number'
-      ? slideState[carouselId]
-      : fallbackStart;
-  const activeIndex = clampIndex(saved, total);
+  const pageSize = getEffectivePageSize(root, layout);
+
+  let saved: number | undefined;
+  if (carouselId && typeof slideState[carouselId] === 'number') {
+    saved = slideState[carouselId];
+  } else if (carouselId && rememberPosition) {
+    saved = persistedStore.get(carouselId);
+  }
+  const activeIndex = clampIndex(saved ?? fallbackStart, total);
+
   return {
     slides,
     total,
@@ -84,9 +108,40 @@ function getCarouselMeta(root: HTMLElement) {
     showCaptions,
     showCounter,
     enableLightbox,
+    showFilmstrip,
+    rememberPosition,
+    layout,
+    pageSize,
     maxDots,
     activeIndex,
   };
+}
+
+function toggleOverviewGrid(root: HTMLElement, forceState?: boolean): void {
+  const gridEl = root.querySelector<HTMLElement>('[data-mdc-grid]');
+  const viewport = root.querySelector<HTMLElement>('.mdc-viewport');
+  if (!gridEl || !viewport) {
+    return;
+  }
+  const show = forceState ?? gridEl.hidden;
+  gridEl.hidden = !show;
+  viewport.hidden = show;
+  if (show) {
+    const meta = getCarouselMeta(root);
+    renderThumbnailStrip(
+      gridEl,
+      meta.slides,
+      meta.activeIndex,
+      (idx) => meta.slides[idx]?.getAttribute('data-mdc-caption') ?? '',
+      {
+        mode: 'grid',
+        onSelect: (idx) => {
+          applyCarouselSlide(root, idx);
+          toggleOverviewGrid(root, false);
+        },
+      },
+    );
+  }
 }
 
 function applyCarouselSlide(root: HTMLElement, newIndex: number): void {
@@ -98,12 +153,22 @@ function applyCarouselSlide(root: HTMLElement, newIndex: number): void {
   const activeIndex = clampIndex(newIndex, meta.total);
   if (meta.carouselId) {
     slideState[meta.carouselId] = activeIndex;
+    if (meta.rememberPosition) {
+      persistedStore.set(meta.carouselId, activeIndex);
+      savePersistedSlideState(getSafeSessionStorage(), persistedStore);
+    }
   }
 
+  const viewport = root.querySelector<HTMLElement>('.mdc-viewport');
+  const is2Up = meta.pageSize === 2;
+  viewport?.classList.toggle('mdc-viewport-2up', is2Up);
+
   meta.slides.forEach((slide, idx) => {
-    const isActive = idx === activeIndex;
-    slide.hidden = !isActive;
-    slide.setAttribute('data-active', isActive ? 'true' : 'false');
+    const isVisible = is2Up
+      ? idx === activeIndex || (idx === activeIndex + 1 && idx < meta.total)
+      : idx === activeIndex;
+    slide.hidden = !isVisible;
+    slide.setAttribute('data-active', isVisible ? 'true' : 'false');
   });
 
   const activeSlide = meta.slides[activeIndex];
@@ -117,18 +182,22 @@ function applyCarouselSlide(root: HTMLElement, newIndex: number): void {
   const captionEl = root.querySelector<HTMLElement>('[data-mdc-caption-display]');
   const counterEl = root.querySelector<HTMLElement>('[data-mdc-counter]');
   const expandBtn = root.querySelector<HTMLButtonElement>('[data-mdc-expand]');
+  const filmstripEl = root.querySelector<HTMLElement>('[data-mdc-filmstrip]');
 
   if (prevBtn) {
     prevBtn.disabled = meta.total <= 1 || (!meta.loop && activeIndex === 0);
   }
   if (nextBtn) {
-    nextBtn.disabled = meta.total <= 1 || (!meta.loop && activeIndex === meta.total - 1);
+    const atEnd = is2Up ? activeIndex + 2 >= meta.total : activeIndex >= meta.total - 1;
+    nextBtn.disabled = meta.total <= 1 || (!meta.loop && atEnd);
   }
   if (captionEl && meta.showCaptions) {
-    captionEl.textContent = activeSlide?.getAttribute('data-mdc-caption') ?? '';
+    captionEl.textContent = is2Up
+      ? ''
+      : (activeSlide?.getAttribute('data-mdc-caption') ?? '');
   }
   if (counterEl && meta.showCounter) {
-    counterEl.textContent = `${activeIndex + 1} / ${meta.total}`;
+    counterEl.textContent = formatSlideCounter(activeIndex, meta.total, meta.pageSize);
   }
   if (expandBtn) {
     expandBtn.hidden = !meta.enableLightbox || !hasImage;
@@ -142,8 +211,40 @@ function applyCarouselSlide(root: HTMLElement, newIndex: number): void {
       (idx) => meta.slides[idx]?.getAttribute('data-mdc-caption') ?? '',
     );
   }
+  if (filmstripEl && meta.showFilmstrip) {
+    filmstripEl.hidden = false;
+    renderThumbnailStrip(
+      filmstripEl,
+      meta.slides,
+      activeIndex,
+      (idx) => meta.slides[idx]?.getAttribute('data-mdc-caption') ?? '',
+      {
+        mode: 'filmstrip',
+        onSelect: (idx) => applyCarouselSlide(root, idx),
+      },
+    );
+  }
 
   preloadAdjacentSlides(meta.slides, activeIndex);
+}
+
+function stepSlide(root: HTMLElement, dir: 1 | -1): void {
+  const m = getCarouselMeta(root);
+  if (m.pageSize === 2) {
+    const target = dir === 1 ? m.activeIndex + 2 : m.activeIndex - 2;
+    if (dir === 1 && target >= m.total) {
+      applyCarouselSlide(root, m.loop ? 0 : Math.max(0, m.total - 2));
+    } else if (dir === -1 && target < 0) {
+      applyCarouselSlide(root, m.loop ? Math.max(0, m.total - 2) : 0);
+    } else {
+      applyCarouselSlide(root, target);
+    }
+    return;
+  }
+  applyCarouselSlide(
+    root,
+    dir === 1 ? nextIndex(m.activeIndex, m.total, m.loop) : prevIndex(m.activeIndex, m.total, m.loop),
+  );
 }
 
 function bindCarousel(root: HTMLElement): void {
@@ -159,19 +260,12 @@ function bindCarousel(root: HTMLElement): void {
   if (root.dataset.mdcKeyBound !== 'true') {
     root.dataset.mdcKeyBound = 'true';
     attachScopedKeyboardHandler(root, {
-      onPrev: () => {
-        const m = getCarouselMeta(root);
-        applyCarouselSlide(root, prevIndex(m.activeIndex, m.total, m.loop));
-      },
-      onNext: () => {
-        const m = getCarouselMeta(root);
-        applyCarouselSlide(root, nextIndex(m.activeIndex, m.total, m.loop));
-      },
+      onPrev: () => stepSlide(root, -1),
+      onNext: () => stepSlide(root, 1),
       onFirst: () => applyCarouselSlide(root, 0),
-      onLast: () => {
-        const m = getCarouselMeta(root);
-        applyCarouselSlide(root, m.total - 1);
-      },
+      onLast: () => applyCarouselSlide(root, getCarouselMeta(root).total - 1),
+      onToggleGrid: () => toggleOverviewGrid(root),
+      onEscape: () => toggleOverviewGrid(root, false),
       onExpand: () => {
         const m = getCarouselMeta(root);
         if (m.enableLightbox) {
@@ -189,14 +283,8 @@ function bindCarousel(root: HTMLElement): void {
     viewport.dataset.mdcSwipeBound = 'true';
     attachSwipeHandler(
       viewport,
-      () => {
-        const m = getCarouselMeta(root);
-        applyCarouselSlide(root, nextIndex(m.activeIndex, m.total, m.loop));
-      },
-      () => {
-        const m = getCarouselMeta(root);
-        applyCarouselSlide(root, prevIndex(m.activeIndex, m.total, m.loop));
-      },
+      () => stepSlide(root, 1),
+      () => stepSlide(root, -1),
     );
   }
 
@@ -206,8 +294,6 @@ function bindCarousel(root: HTMLElement): void {
   }
 }
 
-// Delegated click handler strictly scoped to `[data-mdc-carousel]` elements.
-// Survives VS Code morphdom updates, async script loading order, and DOM re-renders.
 document.addEventListener('click', (event: MouseEvent) => {
   const target = event.target instanceof Element ? event.target : null;
   if (!target) {
@@ -227,14 +313,21 @@ document.addEventListener('click', (event: MouseEvent) => {
   if (target.closest('[data-mdc-prev]')) {
     event.preventDefault();
     event.stopPropagation();
-    applyCarouselSlide(root, prevIndex(meta.activeIndex, meta.total, meta.loop));
+    stepSlide(root, -1);
     return;
   }
 
   if (target.closest('[data-mdc-next]')) {
     event.preventDefault();
     event.stopPropagation();
-    applyCarouselSlide(root, nextIndex(meta.activeIndex, meta.total, meta.loop));
+    stepSlide(root, 1);
+    return;
+  }
+
+  if (target.closest('[data-mdc-grid-toggle]')) {
+    event.preventDefault();
+    event.stopPropagation();
+    toggleOverviewGrid(root);
     return;
   }
 
