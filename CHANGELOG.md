@@ -4,6 +4,13 @@ All notable changes to **Markdown Carousel** (VS Code + Obsidian) are documented
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (strict `X.Y.Z` tags without a leading `v`, as required by Obsidian & BRAT).
 
+## [0.2.2] - 2026-12-27
+
+### Fixed
+- Fixed squashed Overview Grid cards in Obsidian caused by Obsidian's global `<button>` height and `white-space: nowrap` styles.
+- Refreshed open Overview Grid thumbnails live in Obsidian as async external local `blob:` images finish loading (eliminates placeholder numbers on slides 3+).
+- Improved thumbnail framing (`168px` min card width, `object-position: top center`) so tall screenshots show headers/hero regions cleanly in both VS Code and Obsidian.
+
 ## [0.2.1] - 2026-12-27
 
 ### Added

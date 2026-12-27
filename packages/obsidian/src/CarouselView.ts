@@ -390,6 +390,26 @@ export class CarouselRenderChild extends MarkdownRenderChild {
     );
   }
 
+  private refreshOverviewGrid(): void {
+    if (!this.gridEl || this.gridEl.hidden) {
+      return;
+    }
+    renderThumbnailStrip(
+      this.gridEl,
+      this.slideEls,
+      this.activeIndex,
+      (idx) => this.slides[idx]?.caption ?? '',
+      {
+        mode: 'grid',
+        createEl: obsidianCreateEl,
+        onSelect: (idx) => {
+          this.setSlide(idx);
+          this.toggleOverviewGrid(false);
+        },
+      },
+    );
+  }
+
   public toggleOverviewGrid(forceState?: boolean): void {
     if (!this.gridEl || !this.viewportEl) {
       return;
@@ -398,24 +418,10 @@ export class CarouselRenderChild extends MarkdownRenderChild {
     this.gridEl.hidden = !show;
     this.viewportEl.hidden = show;
     if (show) {
-      // Ensure thumbnails are rendered before building the grid.
       for (let i = 0; i < this.slides.length; i += 1) {
         this.ensureSlideRendered(i);
       }
-      renderThumbnailStrip(
-        this.gridEl,
-        this.slideEls,
-        this.activeIndex,
-        (idx) => this.slides[idx]?.caption ?? '',
-        {
-          mode: 'grid',
-          createEl: obsidianCreateEl,
-          onSelect: (idx) => {
-            this.setSlide(idx);
-            this.toggleOverviewGrid(false);
-          },
-        },
-      );
+      this.refreshOverviewGrid();
     }
   }
 
@@ -537,6 +543,7 @@ export class CarouselRenderChild extends MarkdownRenderChild {
       if (this.showFilmstrip) {
         this.renderFilmstrip();
       }
+      this.refreshOverviewGrid();
     });
   }
 
@@ -576,6 +583,7 @@ export class CarouselRenderChild extends MarkdownRenderChild {
       if (this.showFilmstrip) {
         this.renderFilmstrip();
       }
+      this.refreshOverviewGrid();
     } catch (error) {
       if (!this.disposed) {
         const reason = error instanceof ExternalFileError ? error.reason : 'missing';

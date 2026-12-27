@@ -1,6 +1,6 @@
 {
   "name": "@markdown-carousel/core",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "type": "module",
   "description": "Shared zero-dependency parser, path classifier, pagination state, and scoped styles for Markdown Carousel",

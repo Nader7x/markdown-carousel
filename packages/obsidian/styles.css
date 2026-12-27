@@ -319,11 +319,12 @@
 /* Overview Grid & Thumbnail Filmstrip */
 .mdc-carousel .mdc-overview-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
-  gap: 0.6rem;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 0.75rem;
   padding: 0.75rem;
-  max-height: 62vh;
+  max-height: 64vh;
   overflow-y: auto;
+  align-items: stretch;
 }
 
 .mdc-carousel .mdc-overview-grid[hidden] {
@@ -349,14 +350,26 @@
   -webkit-appearance: none;
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
-  padding: 0.25rem;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0.35rem;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  padding: 0.3rem;
   border: 1px solid var(--mdc-border);
   border-radius: 6px;
   background: var(--mdc-surface);
   color: var(--mdc-fg);
-  cursor: pointer;
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.25;
+  white-space: normal;
   text-align: left;
+  overflow: hidden;
+  cursor: pointer;
+  box-shadow: none;
   transition: border-color 140ms ease, background-color 140ms ease;
 }
 
@@ -372,12 +385,14 @@
 
 .mdc-carousel .mdc-thumb-filmstrip {
   flex: 0 0 auto;
-  width: 68px;
+  width: 72px;
+  height: auto;
   padding: 2px;
 }
 
 .mdc-carousel .mdc-thumb-frame {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
   width: 100%;
@@ -391,11 +406,12 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: top center;
   display: block;
 }
 
 .mdc-carousel .mdc-thumb-fallback {
-  font-size: 0.78rem;
+  font-size: 0.85rem;
   font-weight: 600;
   color: var(--mdc-fg-muted);
 }
@@ -404,8 +420,11 @@
   display: flex;
   align-items: center;
   gap: 0.35rem;
-  font-size: 0.72rem;
+  width: 100%;
   min-width: 0;
+  font-size: 0.72rem;
+  line-height: 1.3;
+  overflow: hidden;
   unicode-bidi: plaintext;
 }
 
@@ -417,6 +436,8 @@
 }
 
 .mdc-carousel .mdc-thumb-caption {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
