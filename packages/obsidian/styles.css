@@ -177,12 +177,17 @@
   height: auto;
   max-width: 100%;
   max-height: var(--mdc-max-height, 72vh);
-  max-height: var(--mdc-max-height, 72dvh);
   margin: 0 auto;
   object-fit: contain;
   border: 1px solid var(--mdc-border);
   border-radius: 4px;
   cursor: zoom-in;
+}
+
+@supports (height: 100dvh) {
+  .mdc-carousel .mdc-slide img {
+    max-height: var(--mdc-max-height, 72dvh);
+  }
 }
 
 .mdc-carousel .mdc-slide-rich > :first-child {

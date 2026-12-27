@@ -4,6 +4,16 @@ All notable changes to **Markdown Carousel** (VS Code + Obsidian) are documented
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (strict `X.Y.Z` tags without a leading `v`, as required by Obsidian & BRAT).
 
+## [0.2.1] - 2026-12-27
+
+### Added
+- Added `CONTRIBUTING.md` documenting local development, guardrails, and release conventions.
+
+### Fixed
+- Replaced `vault.getAllFolders(true)` (Obsidian 1.8+) with `vault.getAllLoadedFiles().filter(...)` to eliminate the `obsidianmd/no-unsupported-api` risk against `minAppVersion: 1.5.0`.
+- Replaced `fetch(src)` inside Lightbox **Copy Image** with an offline canvas `toBlob()` conversion so the plugin makes **zero** network calls (`0` network disclosures on Obsidian's scorecard).
+- Replaced duplicate `max-height` declaration in `carousel.css` with an `@supports (height: 100dvh)` block to clear CSS lint duplicate warnings.
+
 ## [0.2.0] - 2026-12-27
 
 ### Added

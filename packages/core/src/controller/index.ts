@@ -602,6 +602,29 @@ export function openCarouselLightbox(options: LightboxOptions): LightboxHandle |
     nextBtn.disabled = total <= 1 || (!loop && current === total - 1);
   };
 
+  const imgElementToPngBlob = (img: HTMLImageElement): Promise<Blob | null> => {
+    return new Promise((resolve) => {
+      if (!img.complete || img.naturalWidth === 0 || img.naturalHeight === 0) {
+        resolve(null);
+        return;
+      }
+      try {
+        const canvas = img.ownerDocument.createElement('canvas');
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(null);
+          return;
+        }
+        ctx.drawImage(img, 0, 0);
+        canvas.toBlob((blob) => resolve(blob), 'image/png');
+      } catch {
+        resolve(null);
+      }
+    });
+  };
+
   const copyCurrentImage = async (event: MouseEvent): Promise<void> => {
     event.stopPropagation();
     const src = imgEl.currentSrc || imgEl.src;
@@ -615,10 +638,12 @@ export function openCarouselLightbox(options: LightboxOptions): LightboxHandle |
         }
       ).ClipboardItem;
       if (ClipboardItemCtor && typeof navigator.clipboard.write === 'function') {
-        const res = await fetch(src);
-        const blob = await res.blob();
-        const pngOrBlob = blob.type === 'image/png' ? blob : blob;
-        await navigator.clipboard.write([new ClipboardItemCtor({ [pngOrBlob.type]: pngOrBlob })]);
+        const pngBlob = await imgElementToPngBlob(imgEl);
+        if (pngBlob) {
+          await navigator.clipboard.write([new ClipboardItemCtor({ 'image/png': pngBlob })]);
+        } else if (typeof navigator.clipboard.writeText === 'function') {
+          await navigator.clipboard.writeText(src);
+        }
       } else if (typeof navigator.clipboard.writeText === 'function') {
         await navigator.clipboard.writeText(src);
       }

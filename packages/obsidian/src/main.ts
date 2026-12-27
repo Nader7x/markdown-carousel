@@ -4,7 +4,7 @@ import {
   type MarkdownView,
   Plugin,
   type TFile,
-  type TFolder,
+  TFolder,
 } from 'obsidian';
 import {
   type BoundedSlideStateStore,
@@ -70,7 +70,9 @@ export default class MarkdownCarouselPlugin extends Plugin {
       id: 'insert-carousel-from-folder',
       name: 'Insert carousel from vault folder',
       editorCallback: (editor) => {
-        const folders = this.app.vault.getAllFolders(true);
+        const folders = this.app.vault
+          .getAllLoadedFiles()
+          .filter((file): file is TFolder => file instanceof TFolder);
         new FolderPickerModal(this.app, folders, (folder) => {
           const files = folder.children.filter(
             (child): child is TFile => 'extension' in child && typeof child.extension === 'string',
