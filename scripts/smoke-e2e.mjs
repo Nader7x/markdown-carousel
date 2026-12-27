@@ -145,11 +145,11 @@ async function runPlaywrightSmoke(sampleHtml, stressHtml) {
   });
 
   const scenarios = [
-    { name: 'desktop-dark-sample', html: sampleHtml, theme: 'dark', width: 1200, height: 750 },
-    { name: 'desktop-light-stress', html: stressHtml, theme: 'light', width: 1200, height: 750 },
-    { name: 'split-pane-420', html: sampleHtml, theme: 'dark', width: 420, height: 700 },
-    { name: 'mobile-390-stress', html: stressHtml, theme: 'dark', width: 390, height: 844 },
-    { name: 'mobile-360-stress', html: stressHtml, theme: 'dark', width: 360, height: 800 },
+    { name: 'desktop-dark-sample', html: sampleHtml, theme: 'dark', width: 1200, height: 750, allowFakePaths: false },
+    { name: 'desktop-light-stress', html: stressHtml, theme: 'light', width: 1200, height: 750, allowFakePaths: true },
+    { name: 'split-pane-420', html: sampleHtml, theme: 'dark', width: 420, height: 700, allowFakePaths: false },
+    { name: 'mobile-390-stress', html: stressHtml, theme: 'dark', width: 390, height: 844, allowFakePaths: true },
+    { name: 'mobile-360-stress', html: stressHtml, theme: 'dark', width: 360, height: 800, allowFakePaths: true },
   ];
 
   try {
@@ -161,8 +161,11 @@ async function runPlaywrightSmoke(sampleHtml, stressHtml) {
         if (msg.type() === 'error') {
           const text = msg.text();
           // gallery-stress-test.md intentionally includes fake C:/Users/example/ paths
-          // to verify unresolved-image diagnostic cards.
-          if (text.includes('C:/Users/example/')) {
+          // to verify unresolved-image diagnostic cards (parsed as unknown scheme `c:` on Linux).
+          if (
+            s.allowFakePaths &&
+            (text.includes('C:/Users/example/') || text.includes('ERR_UNKNOWN_URL_SCHEME'))
+          ) {
             return;
           }
           errors.push(`console.error: ${text}`);
