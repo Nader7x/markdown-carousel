@@ -2,7 +2,7 @@
   "name": "@markdown-carousel/vscode",
   "displayName": "Markdown Carousel",
   "description": "Render Antigravity-style fenced carousel Markdown blocks inside VS Code's built-in Markdown preview with zero interference.",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "publisher": "nader7x",
   "icon": "icon.png",
   "license": "MIT",
@@ -58,6 +58,12 @@
         }
       ]
     },
+    "snippets": [
+      {
+        "language": "markdown",
+        "path": "./snippets/markdown.json"
+      }
+    ],
     "configuration": {
       "title": "Markdown Carousel",
       "properties": {

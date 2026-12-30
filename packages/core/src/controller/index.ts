@@ -902,3 +902,255 @@ export function openCarouselLightbox(options: LightboxOptions): LightboxHandle |
 
   return { overlay, close };
 }
+
+/**
+ * Automatically pauses any `<video>` elements inside inactive/hidden slides so audio
+ * and decoding never keep running after navigating away.
+ */
+export function pauseInactiveVideos(slides: HTMLElement[], activeIndices: number[]): void {
+  const activeSet = new Set(activeIndices);
+  slides.forEach((slide, idx) => {
+    if (activeSet.has(idx)) {
+      return;
+    }
+    slide.querySelectorAll('video').forEach((video) => {
+      try {
+        if (!video.paused) {
+          video.pause();
+        }
+      } catch {
+        // Ignore media errors in mock DOMs (happy-dom).
+      }
+    });
+  });
+}
+
+/**
+ * Attaches drag and keyboard interaction to a Before/After split-curtain compare view.
+ * Updates `--mdc-compare-pos` (0%–100%) without mutating unrelated host scroll or drag events.
+ */
+export function attachCompareSlider(container: HTMLElement): () => void {
+  const handle = container.querySelector<HTMLElement>('[data-mdc-compare-handle]');
+  if (!handle) {
+    return () => undefined;
+  }
+
+  let percent = 50;
+  let dragging = false;
+
+  const setPercent = (next: number): void => {
+    if (!Number.isFinite(next)) {
+      return;
+    }
+    percent = Math.max(0, Math.min(100, Math.round(next * 10) / 10));
+    container.style.setProperty('--mdc-compare-pos', `${percent}%`);
+    handle.setAttribute('aria-valuenow', String(Math.round(percent)));
+  };
+
+  const updateFromClientX = (clientX: number): void => {
+    const rect = container.getBoundingClientRect();
+    if (rect.width <= 0) {
+      return;
+    }
+    setPercent(((clientX - rect.left) / rect.width) * 100);
+  };
+
+  const onPointerDown = (event: PointerEvent): void => {
+    if (!event.isPrimary) {
+      return;
+    }
+    dragging = true;
+    event.stopPropagation();
+    updateFromClientX(event.clientX);
+    try {
+      handle.setPointerCapture?.(event.pointerId);
+    } catch {
+      // Ignore environments without pointer capture.
+    }
+  };
+
+  const onPointerMove = (event: PointerEvent): void => {
+    if (!dragging || !event.isPrimary) {
+      return;
+    }
+    event.stopPropagation();
+    updateFromClientX(event.clientX);
+  };
+
+  const onPointerUp = (event: PointerEvent): void => {
+    if (!dragging) {
+      return;
+    }
+    dragging = false;
+    try {
+      handle.releasePointerCapture?.(event.pointerId);
+    } catch {
+      // Ignore environments without pointer capture.
+    }
+  };
+
+  const onKeyDown = (event: KeyboardEvent): void => {
+    const step = event.shiftKey ? 10 : 5;
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      event.stopPropagation();
+      setPercent(percent - step);
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      event.stopPropagation();
+      setPercent(percent + step);
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      event.stopPropagation();
+      setPercent(0);
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      event.stopPropagation();
+      setPercent(100);
+    }
+  };
+
+  setPercent(50);
+  container.addEventListener('pointerdown', onPointerDown);
+  window.addEventListener('pointermove', onPointerMove);
+  window.addEventListener('pointerup', onPointerUp);
+  window.addEventListener('pointercancel', onPointerUp);
+  handle.addEventListener('keydown', onKeyDown);
+
+  return () => {
+    container.removeEventListener('pointerdown', onPointerDown);
+    window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('pointerup', onPointerUp);
+    window.removeEventListener('pointercancel', onPointerUp);
+    handle.removeEventListener('keydown', onKeyDown);
+  };
+}
+
+export interface AutoplayHandle {
+  isPlaying: () => boolean;
+  toggle: () => void;
+  pause: () => void;
+  destroy: () => void;
+}
+
+/**
+ * Manages optional carousel autoplay safely:
+ * - Never starts when `prefers-reduced-motion: reduce` is active.
+ * - Automatically pauses on hover, focus, or when the tab is hidden.
+ * - Cleans up timers and event listeners completely in `destroy()`.
+ */
+export function attachAutoplayController(
+  root: HTMLElement,
+  intervalMs: number,
+  onAdvance: () => void,
+  toggleBtn?: HTMLButtonElement | null,
+): AutoplayHandle {
+  const reducedMotion =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  let userPaused = reducedMotion || intervalMs < 1000;
+  let hovered = false;
+  let focused = false;
+  let hidden = typeof document !== 'undefined' && document.hidden;
+  let timerId: number | null = null;
+  let destroyed = false;
+
+  const shouldTick = (): boolean => !destroyed && !userPaused && !hovered && !focused && !hidden;
+
+  const syncButton = (): void => {
+    if (!toggleBtn) {
+      return;
+    }
+    const playing = !userPaused;
+    toggleBtn.textContent = playing ? '⏸' : '▶';
+    toggleBtn.setAttribute('aria-label', playing ? 'Pause autoplay' : 'Start autoplay');
+    toggleBtn.setAttribute('aria-pressed', playing ? 'true' : 'false');
+    toggleBtn.title = playing ? 'Pause autoplay' : reducedMotion ? 'Autoplay paused (reduced motion)' : 'Start autoplay';
+  };
+
+  const stopTimer = (): void => {
+    if (timerId !== null) {
+      window.clearInterval(timerId);
+      timerId = null;
+    }
+  };
+
+  const updateTimer = (): void => {
+    stopTimer();
+    if (shouldTick()) {
+      timerId = window.setInterval(() => {
+        if (shouldTick()) {
+          onAdvance();
+        }
+      }, intervalMs);
+    }
+  };
+
+  const onEnter = (): void => {
+    hovered = true;
+    updateTimer();
+  };
+  const onLeave = (): void => {
+    hovered = false;
+    updateTimer();
+  };
+  const onFocusIn = (): void => {
+    focused = true;
+    updateTimer();
+  };
+  const onFocusOut = (): void => {
+    focused = false;
+    updateTimer();
+  };
+  const onVisibility = (): void => {
+    hidden = document.hidden;
+    updateTimer();
+  };
+
+  const toggle = (): void => {
+    if (destroyed) {
+      return;
+    }
+    userPaused = !userPaused;
+    syncButton();
+    updateTimer();
+  };
+
+  const pause = (): void => {
+    userPaused = true;
+    syncButton();
+    stopTimer();
+  };
+
+  const onToggleClick = (event: MouseEvent): void => {
+    event.stopPropagation();
+    toggle();
+  };
+
+  root.addEventListener('pointerenter', onEnter);
+  root.addEventListener('pointerleave', onLeave);
+  root.addEventListener('focusin', onFocusIn);
+  root.addEventListener('focusout', onFocusOut);
+  document.addEventListener('visibilitychange', onVisibility);
+  toggleBtn?.addEventListener('click', onToggleClick);
+
+  syncButton();
+  updateTimer();
+
+  return {
+    isPlaying: () => !userPaused && !destroyed,
+    toggle,
+    pause,
+    destroy: () => {
+      destroyed = true;
+      stopTimer();
+      root.removeEventListener('pointerenter', onEnter);
+      root.removeEventListener('pointerleave', onLeave);
+      root.removeEventListener('focusin', onFocusIn);
+      root.removeEventListener('focusout', onFocusOut);
+      document.removeEventListener('visibilitychange', onVisibility);
+      toggleBtn?.removeEventListener('click', onToggleClick);
+    },
+  };
+}

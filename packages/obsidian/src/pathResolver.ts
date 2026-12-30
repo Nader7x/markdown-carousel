@@ -1,6 +1,7 @@
 import {
   classifyPath,
   getImageMimeType,
+  getVideoMimeType,
   normalizeToFsPath,
 } from '@markdown-carousel/core';
 
@@ -61,7 +62,7 @@ export function resolveObsidianImageTarget(
     return { action: 'skip' };
   }
 
-  const mimeType = getImageMimeType(absPath);
+  const mimeType = getImageMimeType(absPath) ?? getVideoMimeType(absPath);
   if (!mimeType) {
     return { action: 'skip' };
   }

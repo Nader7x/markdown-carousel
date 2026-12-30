@@ -4,6 +4,14 @@ All notable changes to **Markdown Carousel** (VS Code + Obsidian) are documented
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (strict `X.Y.Z` tags without a leading `v`, as required by Obsidian & BRAT).
 
+## [0.3.0] - 2026-12-30
+
+### Added
+- Interactive **Before/After split compare mode** (`compare` flag) with draggable & keyboard-accessible split curtain (`role="slider"`), corner caption badges, and stacked `@media print` export.
+- **Video & animated walkthrough slides** (`.mp4`, `.webm`, `.mov`, plus animated `.webp`) with `<video controls playsinline preload="metadata">`, automatic pause on slide switch, trust gating in VS Code, and 50 MB desktop streaming Blob URL cap in Obsidian.
+- **VS Code fence authoring intelligence**: `CompletionItemProvider` & `HoverProvider` strictly scoped to `carousel` opening fence lines (synced directly with `CAROUSEL_THEMES`), plus `carousel` / `carousel4` and `slide` Markdown snippets.
+- **Per-slide metadata directives** (`<!-- slide: title="..." caption="..." -->`) with full backward compatibility for `<!-- slide -->`, plus `height=`, `fit=contain|cover`, and `autoplay=<N>s` overrides (play/pause toggle, pauses on hover/focus/hidden tab/`prefers-reduced-motion: reduce`, timer cleanup in `onunload()`).
+
 ## [0.2.2] - 2026-12-27
 
 ### Fixed

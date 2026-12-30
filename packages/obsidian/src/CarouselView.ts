@@ -1,5 +1,8 @@
 import { type App, MarkdownRenderChild, MarkdownRenderer, Platform } from 'obsidian';
 import {
+  type AutoplayHandle,
+  attachAutoplayController,
+  attachCompareSlider,
   attachScopedKeyboardHandler,
   attachSwipeHandler,
   type BoundedSlideStateStore,
@@ -10,11 +13,13 @@ import {
   nextIndex,
   openCarouselLightbox,
   parseCarouselSource,
+  pauseInactiveVideos,
   prevIndex,
   renderPaginationDots,
   renderThumbnailStrip,
   renderUnresolvedCard,
   rewriteMarkdownImageTargets,
+  sanitizeCarouselHeight,
   type DomElementFactory,
   type LightboxHandle,
   type ParsedSlide,
@@ -23,17 +28,10 @@ import { resolveObsidianImageTarget } from './pathResolver.js';
 import type { MarkdownCarouselSettings } from './settings.js';
 
 export const MAX_EXTERNAL_IMAGE_BYTES = 15 * 1024 * 1024; // 15 MB
+export const MAX_EXTERNAL_VIDEO_BYTES = 50 * 1024 * 1024; // 50 MB
 
 const TRANSPARENT_PIXEL_DATA_URI =
   'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-
-function sanitizeMaxHeight(raw: string): string {
-  const trimmed = raw.trim();
-  if (/^[0-9.]+(?:px|vh|vw|rem|em|%|dvh|svh)$/.test(trimmed)) {
-    return trimmed;
-  }
-  return '72vh';
-}
 
 function getVaultBasePath(app: App): string | undefined {
   const adapter = app.vault.adapter as { getBasePath?: () => string };
@@ -120,6 +118,10 @@ export class CarouselRenderChild extends MarkdownRenderChild {
   private readonly enableLightbox: boolean;
   private readonly showFilmstrip: boolean;
   private readonly layout: string;
+  private readonly fit: string;
+  private readonly compare: boolean;
+  private readonly heightOverride: string | undefined;
+  private readonly autoplayMs: number;
   private readonly maxDots: number;
   private readonly theme: string;
   private readonly hasThemeOverride: boolean;
@@ -138,10 +140,13 @@ export class CarouselRenderChild extends MarkdownRenderChild {
   private captionEl: HTMLElement | null = null;
   private counterEl: HTMLElement | null = null;
   private expandBtn: HTMLButtonElement | null = null;
+  private autoplayBtn: HTMLButtonElement | null = null;
 
   private lightboxHandle: LightboxHandle | null = null;
   private detachKeyboard: (() => void) | null = null;
   private detachSwipe: (() => void) | null = null;
+  private detachCompare: (() => void) | null = null;
+  private autoplayHandle: AutoplayHandle | null = null;
 
   constructor(
     containerEl: HTMLElement,
@@ -165,6 +170,12 @@ export class CarouselRenderChild extends MarkdownRenderChild {
     this.enableLightbox = settings.enableLightbox;
     this.showFilmstrip = parsed.flags.showFilmstrip ?? settings.showFilmstrip;
     this.layout = parsed.flags.layout ?? 'single';
+    this.fit = parsed.flags.fit ?? 'contain';
+    this.compare = parsed.flags.compare === true;
+    this.heightOverride = parsed.flags.height;
+    this.autoplayMs = parsed.flags.autoplaySeconds
+      ? Math.round(parsed.flags.autoplaySeconds * 1000)
+      : 0;
     this.maxDots = Math.max(3, Math.trunc(settings.maxDots || 16));
     this.hasThemeOverride = Boolean(parsed.flags.theme);
     this.theme = parsed.flags.theme ?? settings.theme ?? 'auto';
@@ -187,11 +198,16 @@ export class CarouselRenderChild extends MarkdownRenderChild {
 
   override onunload(): void {
     this.disposed = true;
+    this.autoplayHandle?.destroy();
+    this.autoplayHandle = null;
+    this.detachCompare?.();
+    this.detachCompare = null;
     this.detachKeyboard?.();
     this.detachKeyboard = null;
     this.detachSwipe?.();
     this.detachSwipe = null;
     this.closeLightbox();
+    pauseInactiveVideos(this.slideEls, []);
     for (const url of this.blobUrls) {
       URL.revokeObjectURL(url);
     }
@@ -223,12 +239,30 @@ export class CarouselRenderChild extends MarkdownRenderChild {
     } else {
       root.removeAttribute('data-mdc-theme');
     }
-    root.style.setProperty('--mdc-max-height', sanitizeMaxHeight(this.settings.maxHeight));
+    if (this.fit === 'cover') {
+      root.setAttribute('data-mdc-fit', 'cover');
+    } else {
+      root.removeAttribute('data-mdc-fit');
+    }
+    root.style.setProperty(
+      '--mdc-max-height',
+      sanitizeCarouselHeight(this.heightOverride ?? this.settings.maxHeight),
+    );
 
     if (this.slides.length === 0) {
       const viewport = root.createDiv({ cls: 'mdc-viewport' });
       const empty = viewport.createDiv({ cls: 'mdc-empty' });
       empty.textContent = 'Empty carousel — add Markdown slides separated by <!-- slide -->.';
+      return;
+    }
+
+    // Interactive Before/After split compare mode (when compare flag is set on 2 image slides).
+    const isCompareMode =
+      this.compare &&
+      this.slides.length === 2 &&
+      Boolean(this.slides[0]?.isSingleImage && this.slides[1]?.isSingleImage);
+    if (isCompareMode && this.slides[0] && this.slides[1]) {
+      this.renderCompareMode(root, this.slides[0], this.slides[1]);
       return;
     }
 
@@ -302,6 +336,18 @@ export class CarouselRenderChild extends MarkdownRenderChild {
           attr: { 'data-mdc-counter': '' },
         });
       }
+      if (this.autoplayMs >= 1000 && this.slides.length > 1) {
+        this.autoplayBtn = meta.createEl('button', {
+          cls: 'mdc-expand-btn',
+          text: '⏸',
+          attr: {
+            type: 'button',
+            'aria-label': 'Pause autoplay',
+            title: 'Toggle autoplay',
+            'data-mdc-autoplay-toggle': '',
+          },
+        });
+      }
       if (this.slides.length > 1) {
         const gridBtn = meta.createEl('button', {
           cls: 'mdc-expand-btn',
@@ -363,7 +409,94 @@ export class CarouselRenderChild extends MarkdownRenderChild {
       { stopPropagationOnSwipe: true },
     );
 
+    if (this.autoplayMs >= 1000 && this.slides.length > 1) {
+      this.autoplayHandle = attachAutoplayController(
+        root,
+        this.autoplayMs,
+        () => this.step(1),
+        this.autoplayBtn,
+      );
+    }
+
     this.setSlide(this.activeIndex);
+  }
+
+  private renderCompareMode(root: HTMLElement, before: ParsedSlide, after: ParsedSlide): void {
+    root.setAttribute('data-mdc-compare', 'true');
+    const viewport = root.createDiv({ cls: 'mdc-viewport' });
+    const compareEl = viewport.createDiv({
+      cls: 'mdc-compare',
+      attr: { 'data-mdc-compare-container': '' },
+    });
+
+    const mountLayer = (slide: ParsedSlide, cls: string, fallbackLabel: string): void => {
+      const layer = compareEl.createDiv({ cls: `mdc-compare-layer ${cls}` });
+      const img = layer.createEl('img', {
+        cls: 'mdc-compare-img',
+        attr: { alt: slide.caption || fallbackLabel, decoding: 'async' },
+      });
+      layer.createSpan({
+        cls: `mdc-compare-badge ${cls === 'mdc-compare-after' ? 'mdc-compare-badge-after' : 'mdc-compare-badge-before'}`,
+        text: slide.caption || fallbackLabel,
+        attr: { dir: 'auto' },
+      });
+
+      const target = slide.imageTarget ?? '';
+      const vaultBasePath = getVaultBasePath(this.app);
+      const resolved = resolveObsidianImageTarget(target, {
+        vaultBasePath,
+        isDesktopApp: Platform.isDesktopApp,
+        resolveExternalLocalImages: this.settings.resolveExternalLocalImages,
+      });
+
+      if (resolved.action === 'external-blob' && resolved.externalFsPath && resolved.mimeType) {
+        void readExternalFile(resolved.externalFsPath)
+          .then((buf) => {
+            if (this.disposed) {
+              return;
+            }
+            const url = URL.createObjectURL(new Blob([buf as BlobPart], { type: resolved.mimeType }));
+            this.blobUrls.push(url);
+            img.src = url;
+          })
+          .catch(() => {
+            if (!this.disposed) {
+              img.classList.add('mdc-hidden-img');
+            }
+          });
+      } else {
+        const rel = resolved.vaultRelativePath ?? target;
+        const adapter = this.app.vault.adapter as { getResourcePath?: (p: string) => string };
+        img.src = typeof adapter.getResourcePath === 'function' ? adapter.getResourcePath(rel) : rel;
+      }
+    };
+
+    mountLayer(before, 'mdc-compare-before', 'Before');
+    mountLayer(after, 'mdc-compare-after', 'After');
+
+    compareEl.createDiv({
+      cls: 'mdc-compare-handle',
+      attr: {
+        'data-mdc-compare-handle': '',
+        role: 'slider',
+        tabindex: '0',
+        'aria-label': 'Before and after split slider',
+        'aria-valuemin': '0',
+        'aria-valuemax': '100',
+        'aria-valuenow': '50',
+      },
+    });
+
+    if (this.showCaptions) {
+      const footer = root.createDiv({ cls: 'mdc-footer' });
+      footer.createSpan({
+        cls: 'mdc-caption',
+        text: `${before.caption || 'Before'} ↔ ${after.caption || 'After'}`,
+        attr: { dir: 'auto' },
+      });
+    }
+
+    this.detachCompare = attachCompareSlider(compareEl);
   }
 
   private getPageSize(): 1 | 2 {
@@ -473,6 +606,65 @@ export class CarouselRenderChild extends MarkdownRenderChild {
 
     const vaultBasePath = getVaultBasePath(this.app);
 
+    // Single video slide (.mp4, .webm, .mov) with native streaming / capped Blob URL.
+    if (slide.isSingleVideo && slide.videoTarget) {
+      const resolved = resolveObsidianImageTarget(slide.videoTarget, {
+        vaultBasePath,
+        isDesktopApp: Platform.isDesktopApp,
+        resolveExternalLocalImages: this.settings.resolveExternalLocalImages,
+      });
+
+      if (resolved.action === 'external-blob' && resolved.externalFsPath && resolved.mimeType) {
+        void this.renderSingleExternalVideo(slideEl, idx, {
+          fsPath: resolved.externalFsPath,
+          mimeType: resolved.mimeType,
+          alt: slide.caption,
+        });
+        return;
+      }
+
+      if (resolved.action === 'skip') {
+        const reason = !Platform.isDesktopApp
+          ? 'mobile-external'
+          : !this.settings.resolveExternalLocalImages
+            ? 'disabled'
+            : 'unsupported';
+        renderUnresolvedCard(slideEl, reason, slide.videoTarget, {
+          createEl: obsidianCreateEl,
+          replaceContent: true,
+        });
+        return;
+      }
+
+      const rel = resolved.vaultRelativePath ?? slide.videoTarget;
+      const adapter = this.app.vault.adapter as { getResourcePath?: (p: string) => string };
+      const videoSrc =
+        resolved.action === 'passthrough'
+          ? rel
+          : typeof adapter.getResourcePath === 'function'
+            ? adapter.getResourcePath(rel)
+            : rel;
+
+      slideEl.empty();
+      const labelId = `${this.fingerprint}-sl-${idx}`;
+      slideEl.createSpan({
+        cls: 'mdc-sr-only',
+        text: `Slide ${idx + 1} of ${this.slides.length}`,
+        attr: { id: labelId },
+      });
+      const p = slideEl.createEl('p');
+      p.createEl('video', {
+        attr: {
+          src: videoSrc,
+          controls: '',
+          playsinline: '',
+          preload: 'metadata',
+          'aria-label': slide.caption || 'Video slide',
+        },
+      });
+      return;
+    }
+
     // Fast & safe path for single-image external local slides:
     // Never pass `#fragment` placeholders into MarkdownRenderer (Obsidian treats them as note embeds!).
     if (slide.isSingleImage && slide.imageTarget && slide.imageKind === 'markdown') {
@@ -545,6 +737,51 @@ export class CarouselRenderChild extends MarkdownRenderChild {
       }
       this.refreshOverviewGrid();
     });
+  }
+
+  private async renderSingleExternalVideo(
+    slideEl: HTMLElement,
+    idx: number,
+    req: ExternalBlobRequest,
+  ): Promise<void> {
+    if (!Platform.isDesktopApp) {
+      return;
+    }
+    try {
+      const buffer = await readExternalFile(req.fsPath, MAX_EXTERNAL_VIDEO_BYTES);
+      if (this.disposed) {
+        return;
+      }
+      const blob = new Blob([buffer as BlobPart], { type: req.mimeType });
+      const objectUrl = URL.createObjectURL(blob);
+      this.blobUrls.push(objectUrl);
+
+      slideEl.empty();
+      const labelId = `${this.fingerprint}-sl-${idx}`;
+      slideEl.createSpan({
+        cls: 'mdc-sr-only',
+        text: `Slide ${idx + 1} of ${this.slides.length}`,
+        attr: { id: labelId },
+      });
+      const p = slideEl.createEl('p');
+      p.createEl('video', {
+        attr: {
+          src: objectUrl,
+          controls: '',
+          playsinline: '',
+          preload: 'metadata',
+          'aria-label': req.alt || 'Video slide',
+        },
+      });
+    } catch (error) {
+      if (!this.disposed) {
+        const reason = error instanceof ExternalFileError ? error.reason : 'missing';
+        renderUnresolvedCard(slideEl, reason, req.fsPath, {
+          createEl: obsidianCreateEl,
+          replaceContent: true,
+        });
+      }
+    }
   }
 
   private async renderSingleExternalImage(
@@ -677,13 +914,18 @@ export class CarouselRenderChild extends MarkdownRenderChild {
     const is2Up = pageSize === 2;
     this.viewportEl?.classList.toggle('mdc-viewport-2up', is2Up);
 
+    const activeIndices: number[] = [];
     this.slideEls.forEach((slideEl, idx) => {
       const isVisible = is2Up
         ? idx === this.activeIndex || (idx === this.activeIndex + 1 && idx < total)
         : idx === this.activeIndex;
       slideEl.hidden = !isVisible;
       slideEl.setAttribute('data-active', isVisible ? 'true' : 'false');
+      if (isVisible) {
+        activeIndices.push(idx);
+      }
     });
+    pauseInactiveVideos(this.slideEls, activeIndices);
 
     if (this.prevBtn) {
       this.prevBtn.disabled = total <= 1 || (!this.loop && this.activeIndex === 0);

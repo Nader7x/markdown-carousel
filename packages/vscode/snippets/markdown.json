@@ -1,0 +1,22 @@
+{
+  "Markdown Carousel (4-backtick)": {
+    "prefix": ["carousel4", "carousel"],
+    "body": [
+      "````carousel${1: theme=auto}",
+      "![${2:Slide 1}](${3:./assets/slide-1.png})",
+      "<!-- slide -->",
+      "![${4:Slide 2}](${5:./assets/slide-2.png})",
+      "````",
+      "$0"
+    ],
+    "description": "Insert a 4-backtick fenced Markdown Carousel block with slide delimiters."
+  },
+  "Markdown Carousel Slide Directive": {
+    "prefix": "slide",
+    "body": [
+      "<!-- slide: title=\"${1:Slide Title}\" -->",
+      "$0"
+    ],
+    "description": "Insert a Markdown Carousel slide delimiter with a title directive."
+  }
+}

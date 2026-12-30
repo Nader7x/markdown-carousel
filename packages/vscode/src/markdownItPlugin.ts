@@ -7,11 +7,13 @@ import {
   isCarouselFenceInfo,
   parseCarouselSource,
   rewriteMarkdownImageTargets,
+  sanitizeCarouselHeight,
 } from '@markdown-carousel/core';
 import { DEFAULT_CAROUSEL_CONFIG, type CarouselConfig } from './config.js';
 import {
   LocalImageCache,
   resolveImageTarget,
+  resolveVideoTarget,
   type ResolveContext,
   type UnresolvedReason,
 } from './pathResolver.js';
@@ -29,14 +31,6 @@ function escapeHtml(value: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
-}
-
-function sanitizeMaxHeight(raw: string): string {
-  const trimmed = raw.trim();
-  if (/^[0-9.]+(?:px|vh|vw|rem|em|%|dvh|svh)$/.test(trimmed)) {
-    return trimmed;
-  }
-  return DEFAULT_CAROUSEL_CONFIG.maxHeight;
 }
 
 function fallbackFence(
@@ -105,7 +99,15 @@ export function createCarouselMarkdownItPlugin(
       const filmstripAttr = showFilmstrip ? ' data-mdc-filmstrip="true"' : '';
       const rememberAttr = ` data-mdc-remember="${rememberPosition ? 'true' : 'false'}"`;
       const maxDots = Math.max(3, Math.trunc(config.maxDots || DEFAULT_CAROUSEL_CONFIG.maxDots));
-      const maxHeight = sanitizeMaxHeight(config.maxHeight || DEFAULT_CAROUSEL_CONFIG.maxHeight);
+      const maxHeight = sanitizeCarouselHeight(
+        parsed.flags.height ?? config.maxHeight,
+        DEFAULT_CAROUSEL_CONFIG.maxHeight,
+      );
+      const fitAttr = parsed.flags.fit === 'cover' ? ' data-mdc-fit="cover"' : '';
+      const autoplayMs = parsed.flags.autoplaySeconds
+        ? Math.round(parsed.flags.autoplaySeconds * 1000)
+        : 0;
+      const autoplayAttr = autoplayMs >= 1000 ? ` data-mdc-autoplay-ms="${autoplayMs}"` : '';
       const dataLineAttr =
         Array.isArray(token.map) && typeof token.map[0] === 'number'
           ? ` data-line="${token.map[0]}"`
@@ -132,6 +134,39 @@ export function createCarouselMarkdownItPlugin(
         __mdcDepth: depth + 1,
       };
 
+      // Before/After split compare mode (when compare flag is set on 2 single-image slides).
+      const isCompareMode =
+        parsed.flags.compare === true &&
+        total === 2 &&
+        Boolean(parsed.slides[0]?.isSingleImage && parsed.slides[1]?.isSingleImage);
+
+      if (isCompareMode && parsed.slides[0] && parsed.slides[1]) {
+        const beforeSlide = parsed.slides[0];
+        const afterSlide = parsed.slides[1];
+        const beforeRes = resolveImageTarget(beforeSlide.imageTarget ?? '', resolveCtx);
+        const afterRes = resolveImageTarget(afterSlide.imageTarget ?? '', resolveCtx);
+        const beforeLabel = beforeSlide.caption || 'Before';
+        const afterLabel = afterSlide.caption || 'After';
+        const footerHtml =
+          showCaptions || enableLightbox
+            ? `<div class="mdc-footer"><span class="mdc-caption" dir="auto">${escapeHtml(beforeLabel)} ↔ ${escapeHtml(afterLabel)}</span></div>`
+            : '';
+
+        return [
+          `<section class="mdc-carousel" role="region" aria-roledescription="carousel" aria-label="Before and after comparison" tabindex="0"`,
+          ` data-mdc-carousel data-mdc-id="${escapeHtml(carouselId)}" data-mdc-compare="true" data-mdc-slide-count="2"`,
+          `${themeAttr}${fitAttr} style="--mdc-max-height: ${escapeHtml(maxHeight)}"${dataLineAttr}>`,
+          `<div class="mdc-viewport">`,
+          `<div class="mdc-compare" data-mdc-compare-container>`,
+          `<div class="mdc-compare-layer"><img class="mdc-compare-img" src="${escapeHtml(beforeRes.src)}" alt="${escapeHtml(beforeLabel)}" decoding="async" /><span class="mdc-compare-badge mdc-compare-badge-before" dir="auto">${escapeHtml(beforeLabel)}</span></div>`,
+          `<div class="mdc-compare-layer mdc-compare-after"><img class="mdc-compare-img" src="${escapeHtml(afterRes.src)}" alt="${escapeHtml(afterLabel)}" decoding="async" /><span class="mdc-compare-badge mdc-compare-badge-after" dir="auto">${escapeHtml(afterLabel)}</span></div>`,
+          `<div class="mdc-compare-handle" data-mdc-compare-handle role="slider" tabindex="0" aria-label="Before and after split slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></div>`,
+          `</div></div>`,
+          footerHtml,
+          `</section>\n`,
+        ].join('');
+      }
+
       const slidesHtml: string[] = [];
       const slideCaptions: string[] = [];
 
@@ -143,25 +178,41 @@ export function createCarouselMarkdownItPlugin(
         let firstUnresolvedReason: UnresolvedReason | undefined;
         let firstUnresolvedPath: string | undefined;
 
-        const rewrittenMd = rewriteMarkdownImageTargets(slide.content, (match) => {
-          const resolved = resolveImageTarget(match.rawTarget, resolveCtx);
-          if (resolved.unresolvedReason && !firstUnresolvedReason) {
+        let renderedSlide: string;
+        if (slide.isSingleVideo && slide.videoTarget) {
+          const resolved = resolveVideoTarget(slide.videoTarget, resolveCtx);
+          if (resolved.unresolvedReason) {
             firstUnresolvedReason = resolved.unresolvedReason;
-            firstUnresolvedPath = resolved.originalPath ?? match.rawTarget;
+            firstUnresolvedPath = resolved.originalPath ?? slide.videoTarget;
+            renderedSlide = `<p><video controls playsinline preload="metadata" src=""></video></p>`;
+          } else {
+            renderedSlide = `<p><video controls playsinline preload="metadata" src="${escapeHtml(resolved.src)}" aria-label="${escapeHtml(slide.caption || 'Video slide')}"></video></p>`;
           }
-          return resolved.src;
-        });
-
-        let renderedSlide = md.render(rewrittenMd, childEnv);
-        // Ensure non-active slides use lazy loading + async decoding on initial paint.
-        const isInitial = i === initialIndex;
-        if (!isInitial) {
-          renderedSlide = renderedSlide.replace(/<img\b(?![^>]*\bloading=)/gi, '<img loading="lazy" decoding="async"');
         } else {
-          renderedSlide = renderedSlide.replace(/<img\b(?![^>]*\bdecoding=)/gi, '<img decoding="async"');
+          const rewrittenMd = rewriteMarkdownImageTargets(slide.content, (match) => {
+            const resolved = resolveImageTarget(match.rawTarget, resolveCtx);
+            if (resolved.unresolvedReason && !firstUnresolvedReason) {
+              firstUnresolvedReason = resolved.unresolvedReason;
+              firstUnresolvedPath = resolved.originalPath ?? match.rawTarget;
+            }
+            return resolved.src;
+          });
+
+          renderedSlide = md.render(rewrittenMd, childEnv);
+          // Ensure non-active slides use lazy loading + async decoding on initial paint.
+          const isInitial = i === initialIndex;
+          if (!isInitial) {
+            renderedSlide = renderedSlide.replace(/<img\b(?![^>]*\bloading=)/gi, '<img loading="lazy" decoding="async"');
+          } else {
+            renderedSlide = renderedSlide.replace(/<img\b(?![^>]*\bdecoding=)/gi, '<img decoding="async"');
+          }
         }
 
-        const slideClasses = slide.isSingleImage ? 'mdc-slide mdc-slide-image' : 'mdc-slide mdc-slide-rich';
+        const isInitial = i === initialIndex;
+        const slideClasses =
+          slide.isSingleImage || slide.isSingleVideo
+            ? 'mdc-slide mdc-slide-image'
+            : 'mdc-slide mdc-slide-rich';
         const captionAttr = slide.caption ? ` data-mdc-caption="${escapeHtml(slide.caption)}"` : '';
         const unresolvedAttrs =
           firstUnresolvedReason && firstUnresolvedPath
@@ -201,6 +252,10 @@ export function createCarouselMarkdownItPlugin(
 
       const initialCaption = slideCaptions[initialIndex] ?? '';
       const showFooter = showCaptions || showCounter || enableLightbox;
+      const autoplayBtnHtml =
+        autoplayMs >= 1000 && total > 1
+          ? `<button type="button" class="mdc-expand-btn" data-mdc-autoplay-toggle aria-label="Toggle autoplay" title="Toggle autoplay">⏸</button>`
+          : '';
       const gridBtnHtml =
         total > 1
           ? `<button type="button" class="mdc-expand-btn" data-mdc-grid-toggle aria-label="Toggle overview grid (G)" title="Overview grid (G)">⊞</button>`
@@ -227,7 +282,7 @@ export function createCarouselMarkdownItPlugin(
         ? [
             `<div class="mdc-footer">`,
             captionHtml,
-            `<div class="mdc-meta">${counterHtml}${gridBtnHtml}${expandBtnHtml}</div>`,
+            `<div class="mdc-meta">${counterHtml}${autoplayBtnHtml}${gridBtnHtml}${expandBtnHtml}</div>`,
             `</div>`,
           ].join('')
         : '';
@@ -246,6 +301,8 @@ export function createCarouselMarkdownItPlugin(
         `${themeAttr}`,
         `${layoutAttr}`,
         `${filmstripAttr}`,
+        `${fitAttr}`,
+        `${autoplayAttr}`,
         `${rememberAttr}`,
         ` style="--mdc-max-height: ${escapeHtml(maxHeight)}"`,
         `${dataLineAttr}>`,

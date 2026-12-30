@@ -22,6 +22,12 @@ const ALLOWED_IMAGE_MIME_TYPES: Record<string, string> = {
   '.avif': 'image/avif',
 };
 
+const ALLOWED_VIDEO_MIME_TYPES: Record<string, string> = {
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
+};
+
 /**
  * Classifies an image target found inside Markdown slide content.
  */
@@ -129,6 +135,28 @@ export function getImageMimeType(filePath: string): string | null {
  */
 export function isImageExtensionAllowed(filePath: string): boolean {
   return getImageMimeType(filePath) !== null;
+}
+
+/**
+ * Returns the allowlisted video MIME type for a path, or `null` if not an allowed video type.
+ */
+export function getVideoMimeType(filePath: string): string | null {
+  const ext = getFileExtension(filePath);
+  return ALLOWED_VIDEO_MIME_TYPES[ext] ?? null;
+}
+
+/**
+ * Returns true if the file extension is in the allowlisted video set (`.mp4`, `.webm`, `.mov`).
+ */
+export function isVideoExtensionAllowed(filePath: string): boolean {
+  return getVideoMimeType(filePath) !== null;
+}
+
+/**
+ * Returns true if the path is an allowlisted image or video file.
+ */
+export function isMediaExtensionAllowed(filePath: string): boolean {
+  return isImageExtensionAllowed(filePath) || isVideoExtensionAllowed(filePath);
 }
 
 /**

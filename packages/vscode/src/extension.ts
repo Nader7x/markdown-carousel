@@ -3,6 +3,7 @@ import path from 'node:path';
 import * as vscode from 'vscode';
 import type { MarkdownIt } from 'markdown-it';
 import { buildCarouselMarkdownFromFiles } from '@markdown-carousel/core';
+import { createCarouselCompletionProvider, createCarouselHoverProvider } from './authoring.js';
 import { DEFAULT_CAROUSEL_CONFIG, type CarouselConfig } from './config.js';
 import { createCarouselMarkdownItPlugin } from './markdownItPlugin.js';
 import { LocalImageCache } from './pathResolver.js';
@@ -63,6 +64,17 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push({
     dispose: () => cache.clear(),
   });
+
+  // Zero-interference authoring helpers scoped strictly to markdown carousel fence lines.
+  context.subscriptions.push(
+    vscode.languages.registerCompletionItemProvider(
+      { language: 'markdown' },
+      createCarouselCompletionProvider(),
+      ' ',
+      '=',
+    ),
+    vscode.languages.registerHoverProvider({ language: 'markdown' }, createCarouselHoverProvider()),
+  );
 
   context.subscriptions.push(
     vscode.commands.registerCommand('markdownCarousel.insertFromFolder', async (folderUri?: vscode.Uri) => {

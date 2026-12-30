@@ -1,3 +1,5 @@
+import { isVideoExtensionAllowed } from './paths.js';
+
 export type CarouselTheme =
   | 'auto'
   | 'minimal'
@@ -28,6 +30,7 @@ export const CAROUSEL_THEMES: readonly CarouselTheme[] = [
 ] as const;
 
 export type CarouselLayout = 'single' | '2up';
+export type CarouselFit = 'contain' | 'cover';
 
 export interface CarouselInfoFlags {
   /** Override loop setting if specified in the fence info string. */
@@ -42,6 +45,19 @@ export interface CarouselInfoFlags {
   layout?: CarouselLayout;
   /** Optional filmstrip thumbnail bar visibility (`filmstrip`, `filmstrip=on|off`). */
   showFilmstrip?: boolean;
+  /** Optional interactive Before/After split compare mode (`compare`). */
+  compare?: boolean;
+  /** Optional per-carousel max height override (e.g. `height=480px`, `height=60vh`). */
+  height?: string;
+  /** Optional image/video fit mode (`fit=contain` | `fit=cover`). */
+  fit?: CarouselFit;
+  /** Optional autoplay interval in seconds (e.g. `autoplay=4s`). */
+  autoplaySeconds?: number;
+}
+
+export interface SlideDirectiveMeta {
+  title?: string;
+  caption?: string;
 }
 
 export interface ParsedSlide {
@@ -51,12 +67,20 @@ export interface ParsedSlide {
   content: string;
   /** True when the slide consists solely of a single Markdown image or Obsidian wikilink embed. */
   isSingleImage: boolean;
-  /** Derived caption (image alt text, wikilink alias/name, or first Markdown heading). */
+  /** True when the slide consists solely of a single video embed (`.mp4`, `.webm`, `.mov`). */
+  isSingleVideo?: boolean;
+  /** Derived caption (directive caption/title, image alt text, wikilink alias, or first heading). */
   caption: string;
+  /** Optional explicit title from `<!-- slide: title="..." -->`. */
+  directiveTitle?: string;
   /** Image target when `isSingleImage` is true. */
   imageTarget?: string;
   /** Image syntax kind when `isSingleImage` is true. */
   imageKind?: 'markdown' | 'wikilink';
+  /** Video target when `isSingleVideo` is true. */
+  videoTarget?: string;
+  /** Video syntax kind when `isSingleVideo` is true. */
+  videoKind?: 'markdown' | 'wikilink';
 }
 
 export interface ParsedCarousel {
@@ -65,9 +89,51 @@ export interface ParsedCarousel {
   isEmpty: boolean;
 }
 
-const SLIDE_DELIMITER_RE = /^\s*<!--\s*slide\s*-->\s*$/i;
+const SLIDE_DELIMITER_RE = /^\s*<!--\s*slide(?:\s*:\s*([\s\S]*?))?\s*-->\s*$/i;
 const OPENING_FENCE_RE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 const HEADING_RE = /^ {0,3}#{1,6}\s+(.+?)\s*#*\s*$/;
+
+/**
+ * Validates a CSS length value suitable for `--mdc-max-height`.
+ */
+export function sanitizeCarouselHeight(raw: string | undefined, fallback = '72vh'): string {
+  if (!raw) {
+    return fallback;
+  }
+  const trimmed = raw.trim();
+  if (/^[0-9.]+(?:px|vh|vw|rem|em|%|dvh|svh)$/.test(trimmed)) {
+    return trimmed;
+  }
+  return fallback;
+}
+
+/**
+ * Parses optional key/value metadata from a slide delimiter directive:
+ * e.g. `title="Checkout Quote (Cairo)" caption="Custom note"`
+ * Malformed fragments are ignored gracefully without throwing.
+ */
+export function parseSlideDirective(rawAttrs: string | undefined): SlideDirectiveMeta {
+  const meta: SlideDirectiveMeta = {};
+  if (!rawAttrs?.trim()) {
+    return meta;
+  }
+  const attrRe = /([a-zA-Z_][\w-]*)\s*=\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|([^\s"']+))/g;
+  let match: RegExpExecArray | null = attrRe.exec(rawAttrs);
+  while (match !== null) {
+    const key = match[1]?.toLowerCase();
+    const rawVal = match[2] ?? match[3] ?? match[4] ?? '';
+    const value = rawVal.replace(/\\(["'\\])/g, '$1').trim();
+    if (value) {
+      if (key === 'title') {
+        meta.title = value;
+      } else if (key === 'caption') {
+        meta.caption = value;
+      }
+    }
+    match = attrRe.exec(rawAttrs);
+  }
+  return meta;
+}
 
 /**
  * Returns true if the first whitespace-delimited token in a fence info string is `carousel`
@@ -127,6 +193,23 @@ export function parseCarouselInfo(info?: string): CarouselInfoFlags {
       flags.showFilmstrip = true;
     } else if (lower === 'filmstrip=off' || lower === 'filmstrip=false' || lower === 'nofilmstrip') {
       flags.showFilmstrip = false;
+    } else if (lower === 'compare' || lower === 'compare=on' || lower === 'compare=true') {
+      flags.compare = true;
+    } else if (lower === 'compare=off' || lower === 'compare=false') {
+      flags.compare = false;
+    } else if (lower.startsWith('height=')) {
+      const candidate = token.slice('height='.length).trim();
+      if (/^[0-9.]+(?:px|vh|vw|rem|em|%|dvh|svh)$/.test(candidate)) {
+        flags.height = candidate;
+      }
+    } else if (lower === 'fit=cover' || lower === 'fit=contain') {
+      flags.fit = lower.slice('fit='.length) as CarouselFit;
+    } else if (lower.startsWith('autoplay=')) {
+      const rawAuto = lower.slice('autoplay='.length).replace(/s$/, '');
+      const seconds = Number.parseFloat(rawAuto);
+      if (Number.isFinite(seconds) && seconds >= 1 && seconds <= 60) {
+        flags.autoplaySeconds = seconds;
+      }
     }
   }
   return flags;
@@ -173,15 +256,21 @@ export function matchOpeningFence(line: string): FenceState | null {
   return { char, length: marker.length };
 }
 
+export interface SlideChunkWithMeta {
+  content: string;
+  meta: SlideDirectiveMeta;
+}
+
 /**
- * Splits carousel body text on `<!-- slide -->` lines while ignoring delimiters
- * that appear inside nested fenced code blocks (backtick or tilde fences).
+ * Splits carousel body text on `<!-- slide -->` or `<!-- slide: ... -->` lines while
+ * ignoring delimiters that appear inside nested fenced code blocks (backtick or tilde).
  */
-export function splitSlidesFenceAware(source: string): string[] {
+export function splitSlidesWithMetaFenceAware(source: string): SlideChunkWithMeta[] {
   const normalized = source.replace(/\r\n?/g, '\n');
   const lines = normalized.split('\n');
-  const chunks: string[] = [];
+  const chunks: SlideChunkWithMeta[] = [];
   let currentLines: string[] = [];
+  let currentMeta: SlideDirectiveMeta = {};
   let activeFence: FenceState | null = null;
 
   for (const line of lines) {
@@ -193,9 +282,11 @@ export function splitSlidesFenceAware(source: string): string[] {
       continue;
     }
 
-    if (SLIDE_DELIMITER_RE.test(line)) {
-      chunks.push(currentLines.join('\n'));
+    const delimMatch = line.match(SLIDE_DELIMITER_RE);
+    if (delimMatch) {
+      chunks.push({ content: currentLines.join('\n'), meta: currentMeta });
       currentLines = [];
+      currentMeta = parseSlideDirective(delimMatch[1]);
       continue;
     }
 
@@ -206,8 +297,16 @@ export function splitSlidesFenceAware(source: string): string[] {
     currentLines.push(line);
   }
 
-  chunks.push(currentLines.join('\n'));
+  chunks.push({ content: currentLines.join('\n'), meta: currentMeta });
   return chunks;
+}
+
+/**
+ * Splits carousel body text on `<!-- slide -->` lines while ignoring delimiters
+ * that appear inside nested fenced code blocks (backtick or tilde fences).
+ */
+export function splitSlidesFenceAware(source: string): string[] {
+  return splitSlidesWithMetaFenceAware(source).map((chunk) => chunk.content);
 }
 
 export interface SingleImageInfo {
@@ -440,31 +539,47 @@ function extractFirstImageAlt(slideMarkdown: string): string {
  */
 export function parseCarouselSource(source: string, info?: string): ParsedCarousel {
   const flags = parseCarouselInfo(info);
-  const rawChunks = splitSlidesFenceAware(source);
+  const rawChunks = splitSlidesWithMetaFenceAware(source);
 
   const nonEmptyChunks = rawChunks
-    .map((chunk) => chunk.trim())
-    .filter((chunk) => chunk.length > 0);
+    .map((chunk) => ({ content: chunk.content.trim(), meta: chunk.meta }))
+    .filter((chunk) => chunk.content.length > 0);
 
-  const slides: ParsedSlide[] = nonEmptyChunks.map((content, index) => {
+  const slides: ParsedSlide[] = nonEmptyChunks.map(({ content, meta }, index) => {
+    const directiveCaption = meta.caption || meta.title || '';
     const single = detectSingleImage(content);
     if (single) {
+      if (isVideoExtensionAllowed(single.target)) {
+        return {
+          index,
+          content,
+          isSingleImage: false,
+          isSingleVideo: true,
+          caption: directiveCaption || single.alt,
+          ...(meta.title ? { directiveTitle: meta.title } : {}),
+          videoTarget: single.target,
+          videoKind: single.kind,
+        };
+      }
       return {
         index,
         content,
         isSingleImage: true,
-        caption: single.alt,
+        caption: directiveCaption || single.alt,
+        ...(meta.title ? { directiveTitle: meta.title } : {}),
         imageTarget: single.target,
         imageKind: single.kind,
       };
     }
 
-    const caption = extractHeadingCaption(content) || extractFirstImageAlt(content);
+    const caption =
+      directiveCaption || extractHeadingCaption(content) || extractFirstImageAlt(content);
     return {
       index,
       content,
       isSingleImage: false,
       caption,
+      ...(meta.title ? { directiveTitle: meta.title } : {}),
     };
   });
 

@@ -43,6 +43,10 @@ async function runExtensionActivationSmoke() {
       executeCommand: async () => undefined,
       registerCommand: () => ({ dispose() {} }),
     },
+    languages: {
+      registerCompletionItemProvider: () => ({ dispose() {} }),
+      registerHoverProvider: () => ({ dispose() {} }),
+    },
   };
 
   Module._load = function (request, parent, isMain) {
@@ -73,11 +77,15 @@ async function runExtensionActivationSmoke() {
   const stressMd = fs.readFileSync(path.join(rootDir, 'fixtures/gallery-stress-test.md'), 'utf8');
   const sampleHtml = md.render(sampleMd);
   const stressHtml = md.render(stressMd);
+  const compareHtml = md.render(
+    '````carousel compare\n![Before](./assets/slide-1.svg)\n<!-- slide -->\n![After](./assets/slide-2.svg)\n````',
+  );
 
   assert.ok(sampleHtml.includes('data-mdc-carousel'), 'sample-carousel.md must render carousels');
   assert.ok(sampleHtml.includes('<code class="language-ts">'), 'TS fence must stay untouched');
   assert.ok(stressHtml.includes('data-mdc-slide-count="22"'), '22-slide carousel must render');
   assert.ok(stressHtml.includes('mdc-dot-ellipsis'), 'overflow dot window must render');
+  assert.ok(compareHtml.includes('data-mdc-compare-handle'), 'compare slider must render');
 
   // Also test liquid-glass rendering by replacing auto -> liquid-glass theme attr for showcase check.
   const themedSampleHtml = sampleHtml.replace(

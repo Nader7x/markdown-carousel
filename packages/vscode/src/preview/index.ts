@@ -1,4 +1,6 @@
 import {
+  attachAutoplayController,
+  attachCompareSlider,
   attachScopedKeyboardHandler,
   attachSwipeHandler,
   clampIndex,
@@ -7,6 +9,7 @@ import {
   loadPersistedSlideState,
   nextIndex,
   openCarouselLightbox,
+  pauseInactiveVideos,
   preloadAdjacentSlides,
   prevIndex,
   renderPaginationDots,
@@ -163,13 +166,18 @@ function applyCarouselSlide(root: HTMLElement, newIndex: number): void {
   const is2Up = meta.pageSize === 2;
   viewport?.classList.toggle('mdc-viewport-2up', is2Up);
 
+  const activeIndices: number[] = [];
   meta.slides.forEach((slide, idx) => {
     const isVisible = is2Up
       ? idx === activeIndex || (idx === activeIndex + 1 && idx < meta.total)
       : idx === activeIndex;
     slide.hidden = !isVisible;
     slide.setAttribute('data-active', isVisible ? 'true' : 'false');
+    if (isVisible) {
+      activeIndices.push(idx);
+    }
   });
+  pauseInactiveVideos(meta.slides, activeIndices);
 
   const activeSlide = meta.slides[activeIndex];
   const hasImage = Boolean(
@@ -248,6 +256,15 @@ function stepSlide(root: HTMLElement, dir: 1 | -1): void {
 }
 
 function bindCarousel(root: HTMLElement): void {
+  const compareContainer = root.querySelector<HTMLElement>('[data-mdc-compare-container]');
+  if (compareContainer) {
+    if (compareContainer.dataset.mdcCompareBound !== 'true') {
+      compareContainer.dataset.mdcCompareBound = 'true';
+      attachCompareSlider(compareContainer);
+    }
+    return;
+  }
+
   const meta = getCarouselMeta(root);
   if (meta.total === 0) {
     return;
@@ -291,6 +308,13 @@ function bindCarousel(root: HTMLElement): void {
   if (root.dataset.mdcBound !== 'true') {
     root.dataset.mdcBound = 'true';
     applyCarouselSlide(root, meta.activeIndex);
+  }
+
+  const autoplayMs = Number.parseInt(root.getAttribute('data-mdc-autoplay-ms') ?? '0', 10);
+  if (autoplayMs >= 1000 && meta.total > 1 && root.dataset.mdcAutoplayBound !== 'true') {
+    root.dataset.mdcAutoplayBound = 'true';
+    const toggleBtn = root.querySelector<HTMLButtonElement>('[data-mdc-autoplay-toggle]');
+    attachAutoplayController(root, autoplayMs, () => stepSlide(root, 1), toggleBtn);
   }
 }
 

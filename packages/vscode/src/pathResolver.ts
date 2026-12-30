@@ -4,6 +4,7 @@ import {
   classifyPath,
   encodeRelativePathForMarkdown,
   getImageMimeType,
+  getVideoMimeType,
   normalizeToFsPath,
 } from '@markdown-carousel/core';
 
@@ -174,4 +175,47 @@ export function resolveImageTarget(
   } catch {
     return { src: rawTarget, unresolvedReason: 'missing', originalPath: absPath };
   }
+}
+
+/**
+ * Resolves a video slide target (`.mp4`, `.webm`, `.mov`) safely without base64-inlining
+ * large videos or reading external files in untrusted workspaces.
+ */
+export function resolveVideoTarget(
+  rawTarget: string,
+  ctx: ResolveContext,
+): ImageResolutionResult {
+  const kind = classifyPath(rawTarget);
+  if (kind === 'remote' || kind === 'relative' || kind === 'wikilink') {
+    return { src: rawTarget };
+  }
+
+  const platform = ctx.platform ?? process.platform;
+  const isWin = platform === 'win32';
+  const absPath = normalizeToFsPath(rawTarget, platform);
+
+  if (ctx.docDir) {
+    const allowedRoots = [ctx.docDir, ...ctx.workspaceRoots];
+    const insideAllowed = allowedRoots.some((root) => isPathInsideRoot(absPath, root, isWin));
+    if (insideAllowed) {
+      const rel = path.relative(ctx.docDir, absPath).split(path.sep).join('/');
+      if (rel) {
+        return { src: encodeRelativePathForMarkdown(rel) };
+      }
+    }
+  }
+
+  if (!ctx.isTrusted) {
+    return { src: rawTarget, unresolvedReason: 'untrusted', originalPath: absPath };
+  }
+
+  if (!ctx.resolveExternalLocalImages) {
+    return { src: rawTarget, unresolvedReason: 'disabled', originalPath: absPath };
+  }
+
+  if (!getVideoMimeType(absPath)) {
+    return { src: rawTarget, unresolvedReason: 'unsupported', originalPath: absPath };
+  }
+
+  return { src: rawTarget, originalPath: absPath, unresolvedReason: 'too-large' };
 }
