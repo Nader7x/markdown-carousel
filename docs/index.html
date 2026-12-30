@@ -632,7 +632,7 @@
         filmstrip: '````carousel theme=liquid-glass filmstrip loop\n![01 — Dark Surface](./assets/slide-1.svg)\n<!-- slide -->\n![02 — Light Surface](./assets/slide-2.svg)\n<!-- slide -->\n![03 — Mobile Portrait](./assets/slide-3.svg)\n````',
         compare: '````carousel compare theme=midnight\n![Before (v1 Dark)](./assets/slide-1.svg)\n<!-- slide -->\n![After (v2 Light)](./assets/slide-2.svg)\n````',
         twoup: '````carousel layout=2up theme=nord\n![01 — Desktop Dark](./assets/slide-1.svg)\n<!-- slide -->\n![02 — Light Contrast](./assets/slide-2.svg)\n<!-- slide -->\n![03 — Mobile Portrait](./assets/slide-3.svg)\n````',
-        rich: '````carousel theme=forest\n<!-- slide: title="01 — Release Checklist" -->\n### Rich Markdown Slide\nSupports **tables**, callouts, and nested 3-backtick code fences safely.\n<!-- slide: title="02 — Code Example" -->\n![Visual Slide](./assets/slide-1.svg)\n````'
+        rich: '````carousel theme=forest\n<!-- slide: title="01 — Release Checklist" -->\n### Rich Markdown Slide\nSupports **tables**, *emphasis*, `inline code`, and nested 3-backtick code fences safely.\n<!-- slide: title="02 — Nested Fence Example" -->\n```markdown\n![Example](./img.png)\n<!-- slide -->\n![Second](./img2.png)\n```\n<!-- slide: title="03 — Visual Slide" -->\n![Visual Slide](./assets/slide-1.svg)\n````'
       };
 
       var FLAGS = [
@@ -706,6 +706,49 @@
         }
       });
 
+      function escapeHtml(s) {
+        return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function renderInlineMd(text) {
+        return escapeHtml(text)
+          .replace(/`([^`]+)`/g, '<code style="background:rgba(255,255,255,0.1);padding:0.1em 0.35em;border-radius:4px;font-family:SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:0.88em">$1</code>')
+          .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+          .replace(/\*([^*]+)\*/g, '<em>$1</em>');
+      }
+
+      function renderSafeMiniMarkdown(text) {
+        var lines = text.replace(/\r\n?/g, '\n').split('\n');
+        var html = [];
+        var inCode = false;
+        var codeBuf = [];
+        for (var i = 0; i < lines.length; i += 1) {
+          var line = lines[i];
+          if (/^ {0,3}(?:`{3,}|~{3,})/.test(line)) {
+            if (inCode) {
+              html.push('<pre style="background:rgba(2,6,23,0.75);border:1px solid rgba(148,163,184,0.22);border-radius:6px;padding:0.65rem 0.8rem;overflow-x:auto;margin:0.4rem 0;font-size:0.8rem"><code>' + escapeHtml(codeBuf.join('\n')) + '</code></pre>');
+              codeBuf = [];
+              inCode = false;
+            } else {
+              inCode = true;
+            }
+            continue;
+          }
+          if (inCode) {
+            codeBuf.push(line);
+            continue;
+          }
+          var h = line.match(/^ {0,3}(#{1,6})\s+(.+)$/);
+          if (h) {
+            var lvl = Math.min(6, h[1].length);
+            html.push('<h' + lvl + ' style="margin:0 0 0.45rem;font-size:' + (lvl <= 2 ? '1.15rem' : '1rem') + '">' + renderInlineMd(h[2]) + '</h' + lvl + '>');
+          } else if (line.trim()) {
+            html.push('<p style="margin:0.25rem 0;line-height:1.5">' + renderInlineMd(line) + '</p>');
+          }
+        }
+        return html.join('');
+      }
+
       function renderSandbox() {
         var raw = input.value.replace(/\r\n?/g, '\n');
         var lines = raw.split('\n');
@@ -720,7 +763,16 @@
         var slides = [];
         var buf = [];
         var pendingTitle = '';
+        var activeFence = null;
         bodyLines.forEach(function (line) {
+          if (activeFence) {
+            buf.push(line);
+            var closeM = line.match(/^ {0,3}(`{3,}|~{3,})\s*$/);
+            if (closeM && closeM[1][0] === activeFence.ch && closeM[1].length >= activeFence.len) {
+              activeFence = null;
+            }
+            return;
+          }
           var d = line.match(/^\s*<!--\s*slide(?:\s*:\s*(.*?))?\s*-->\s*$/i);
           if (d) {
             if (buf.join('\n').trim()) slides.push({ text: buf.join('\n').trim(), title: pendingTitle });
@@ -728,6 +780,10 @@
             var tm = (d[1] || '').match(/(?:caption|title)\s*=\s*"([^"]+)"/i);
             pendingTitle = tm ? tm[1] : '';
           } else {
+            var openM = line.match(/^ {0,3}(`{3,}|~{3,})/);
+            if (openM) {
+              activeFence = { ch: openM[1][0], len: openM[1].length };
+            }
             buf.push(line);
           }
         });
@@ -819,7 +875,7 @@
           el.setAttribute('data-mdc-slide', String(i));
           el.setAttribute('data-active', i === startIdx ? 'true' : 'false');
           if (i !== startIdx) el.hidden = true;
-          var im = sl.text.match(/!\[([^\]]*)\]\(([^)]+)\)/);
+          var im = sl.text.trim().match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
           var cap = sl.title || (im ? im[1] : sl.text.replace(/^#+\s*/, '').split('\n')[0].slice(0, 40));
           el.setAttribute('data-mdc-caption', cap);
           if (im) {
@@ -831,7 +887,7 @@
             el.appendChild(p);
           } else {
             el.className = 'mdc-slide mdc-slide-rich';
-            el.textContent = sl.text;
+            el.innerHTML = renderSafeMiniMarkdown(sl.text);
           }
           viewport.appendChild(el);
         });
