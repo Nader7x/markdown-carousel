@@ -22,7 +22,7 @@ function createVaultStorage(app: App): StorageLike | null {
   try {
     return {
       getItem(key: string): string | null {
-        const val = app.loadLocalStorage(key);
+        const val: unknown = app.loadLocalStorage(key);
         return typeof val === 'string' ? val : null;
       },
       setItem(key: string, value: string): void {

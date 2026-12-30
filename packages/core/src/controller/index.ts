@@ -811,7 +811,8 @@ export function openCarouselLightbox(options: LightboxOptions): LightboxHandle |
     if (pushedHistory) {
       pushedHistory = false;
       try {
-        if (window.history.state?.__mdcLightbox) {
+        const state = window.history.state as { __mdcLightbox?: unknown } | null;
+        if (state?.__mdcLightbox) {
           window.history.back();
         }
       } catch {
