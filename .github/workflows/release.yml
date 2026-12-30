@@ -145,6 +145,12 @@ jobs:
           (cd release-assets && sha256sum "$VSIX_NAME" main.js manifest.json styles.css > SHA256SUMS.txt)
           cat release-assets/SHA256SUMS.txt
 
+          if node scripts/extract-changelog.mjs "$RELEASE_VERSION" release-assets/RELEASE_NOTES.md; then
+            echo "Extracted RELEASE_NOTES.md for ${RELEASE_VERSION}"
+          else
+            echo "::warning::No CHANGELOG.md section found for ${RELEASE_VERSION}; falling back to GitHub generated notes."
+          fi
+
           echo "vsix_name=${VSIX_NAME}" >> "$GITHUB_OUTPUT"
 
       - name: Upload release bundle artifact
@@ -187,6 +193,20 @@ jobs:
         run: |
           if gh release view "$VERSION" --repo "${{ github.repository }}" >/dev/null 2>&1; then
             gh release upload "$VERSION" --repo "${{ github.repository }}" --clobber \
+              "release-assets/${VSIX_NAME}" \
+              "release-assets/main.js" \
+              "release-assets/manifest.json" \
+              "release-assets/styles.css" \
+              "release-assets/SHA256SUMS.txt"
+            if [ -s release-assets/RELEASE_NOTES.md ]; then
+              gh release edit "$VERSION" --repo "${{ github.repository }}" \
+                --notes-file release-assets/RELEASE_NOTES.md
+            fi
+          elif [ -s release-assets/RELEASE_NOTES.md ]; then
+            gh release create "$VERSION" \
+              --repo "${{ github.repository }}" \
+              --title "$VERSION" \
+              --notes-file release-assets/RELEASE_NOTES.md \
               "release-assets/${VSIX_NAME}" \
               "release-assets/main.js" \
               "release-assets/manifest.json" \
