@@ -312,10 +312,44 @@
     overflow: hidden;
   }
 
+  /* Prevent fixed 100svh clipping/overlap on shorter laptop viewports (~720-800px) */
+  main > section.hero,
+  main > section.section,
+  footer.closing {
+    height: auto !important;
+    min-height: calc(var(--h, 1) * 100svh);
+  }
+  main > section.section {
+    padding-bottom: max(var(--padb), var(--s-9));
+  }
+  footer.closing {
+    padding-bottom: var(--s-7);
+  }
+  footer.closing > .wrap {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: var(--s-8);
+    height: auto !important;
+  }
+  footer.closing .closing__cta.close--word {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-6);
+    flex: 0 0 auto;
+    height: auto !important;
+  }
+  footer.closing .closing__links {
+    flex: 0 0 auto;
+    margin-top: 0;
+  }
+
   /* Keep close-word strictly inside .wrap across all viewports */
   .close--word .close__word {
-    font-size: clamp(28px, 7.2vw, 108px);
-    line-height: 1.15;
+    position: static;
+    margin: 0;
+    font-size: clamp(28px, 7vw, 104px);
+    line-height: 1.08;
     white-space: nowrap;
     max-width: 100%;
     overflow: visible;
