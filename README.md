@@ -1,8 +1,12 @@
 <p align="center">
-  <img src="./assets/logo.svg" alt="Markdown Carousel logo" width="96" height="96" />
+  <img src="./assets/logo.svg" alt="Markdown Carousel logo" width="88" height="88" />
 </p>
 
-<h1 align="center">Markdown Carousel (VS Code + Obsidian)</h1>
+<h1 align="center">Markdown Carousel</h1>
+
+<p align="center">
+  <strong>Interactive image carousels, before/after split comparisons, video walkthroughs &amp; zoomable galleries natively in VS Code and Obsidian — with zero preview interference.</strong>
+</p>
 
 <p align="center">
   <a href="https://marketplace.visualstudio.com/items?itemName=nader7x.markdown-carousel"><img src="https://vsmarketplacebadges.dev/version-short/nader7x.markdown-carousel.svg?label=VS%20Marketplace&color=007acc" alt="Visual Studio Marketplace Version" /></a>
@@ -13,140 +17,152 @@
 </p>
 
 <p align="center">
-  <a href="https://marketplace.visualstudio.com/items?itemName=nader7x.markdown-carousel">Install on VS Code</a> ·
-  <a href="https://open-vsx.org/extension/nader7x/markdown-carousel">Install on Open VSX</a> ·
-  <a href="https://github.com/Nader7x/markdown-carousel/releases/latest">Obsidian / BRAT Release</a>
+  <a href="https://marketplace.visualstudio.com/items?itemName=nader7x.markdown-carousel"><strong>Install on VS Code</strong></a> ·
+  <a href="https://open-vsx.org/extension/nader7x/markdown-carousel"><strong>Open VSX (Cursor / Windsurf)</strong></a> ·
+  <a href="https://github.com/Nader7x/markdown-carousel/releases/latest"><strong>Obsidian / BRAT</strong></a> ·
+  <a href="https://nader7x.github.io/markdown-carousel/"><strong>Live Playground ↗</strong></a>
 </p>
 
-Render Antigravity-style fenced `carousel` Markdown blocks natively inside **VS Code's built-in Markdown Preview** and **Obsidian (Reading View & Live Preview)** — with **zero interference** to existing Markdown previews, themes, or plugins.
+<p align="center">
+  <img src="./assets/demo-hero.gif" alt="Markdown Carousel interactive demo showing Liquid Glass, Arabic RTL captions, Aurora theme, and Overview Grid" width="820" />
+</p>
 
-## Screenshots
+---
 
-| Liquid Glass Theme & Dot Hover Zoom | Fullscreen Lightbox |
+## Before vs. After
+
+Stock VS Code and Obsidian render Antigravity/AI-agent `carousel` code fences as raw, unreadable text walls. **Markdown Carousel** turns them into sleek interactive galleries without replacing your preview, theme, or extensions.
+
+| Stock VS Code / Obsidian (Raw Fence) | With Markdown Carousel |
+| :--- | :--- |
+| Displays a wall of raw `![01 — Home](...)` lines and `<!-- slide -->` HTML comments inside a code block | Renders an interactive gallery with `Previous` / `Next`, hover-zoom dots, Overview Grid (`G`), Lightbox zoom, and `compare` diffs |
+| Windows `C:/...` and `file:///` paths fail to load | Smart workspace-relative rewriting + trust-gated read-only desktop loading |
+| Mermaid, KaTeX, alerts & Live Preview risk breaking with custom editors | **Zero interference** — non-`carousel` Markdown renders byte-for-byte identically |
+
+---
+
+## Interactive Before / After Compare (`compare`)
+
+Spot layout shifts and UI redesign changes effortlessly by dragging the split curtain (or focusing it and pressing `←` / `→`):
+
+<p align="center">
+  <img src="./assets/demo-compare.gif" alt="Interactive Before/After split compare slider demo" width="780" />
+</p>
+
+| Liquid Glass & Hover Dots | Fullscreen Lightbox (Pan & Zoom) |
 | :---: | :---: |
 | ![Markdown Carousel Liquid Glass Theme](./assets/screenshot-carousel.png) | ![Markdown Carousel Fullscreen Lightbox](./assets/screenshot-lightbox.png) |
 
-## Why This Exists
+---
 
-Tools like Antigravity generate rich visual gallery artifacts using fenced `carousel` blocks:
+## Feature Matrix (`0.3.0`)
 
-`````markdown
-````carousel
-![01 — Mall Home (EN LTR)](./fixtures/assets/slide-1.svg)
-<!-- slide -->
-![02 — Mall Home (AR RTL)](./fixtures/assets/slide-2.svg)
-<!-- slide -->
-### Arbitrary Markdown Slide
-Supports **tables**, callouts, lists, and even nested 3-backtick code blocks inside a 4-backtick carousel fence.
-````
-`````
+| Feature | VS Code / Open VSX | Obsidian (Desktop & Mobile) |
+| :--- | :---: | :---: |
+| Fenced `carousel` rendering (3/4+ backticks & tildes) | ✅ | ✅ |
+| **Zero interference** (Mermaid, KaTeX, callouts, themes untouched) | ✅ | ✅ |
+| **Before / After split compare** (`compare` slider, keyboard + print) | ✅ | ✅ |
+| **Side-by-side 2-Up layout** (`layout=2up` with `<720px` fallback) | ✅ | ✅ |
+| **Video & animated slides** (`.mp4`, `.webm`, `.mov`, `.webp` + auto-pause) | ✅ | ✅ |
+| **Per-slide directives** (`<!-- slide: title="..." caption="..." -->`) | ✅ | ✅ |
+| **Overview Grid** (`⊞` / `G` shortcut) & **Filmstrip** (`filmstrip`) | ✅ | ✅ |
+| **Pan & Zoom Lightbox** (Fit → 400%, wheel/pinch zoom, Copy Image, swipe-down dismiss) | ✅ | ✅ |
+| **12 Scoped Themes** (`liquid-glass`, `dimmed-glass`, `aurora`, `sunset`, `nord`, etc.) | ✅ | ✅ (+ live preview) |
+| **Autoplay** (`autoplay=4s`, respects reduced motion, hover/focus pause) | ✅ | ✅ |
+| **Insert Carousel from Folder** command | ✅ | ✅ |
+| **Reload-persistent slide position** (`rememberSlidePosition`) | ✅ | ✅ |
+| **Fence IntelliSense, hover docs & `carousel4` snippet** | ✅ | — |
+| **Mobile touch targets, safe-area Lightbox & GPU tuning** | — | ✅ |
 
-Outside Antigravity's desktop artifact preview pane, those blocks render as raw code text. **Markdown Carousel** fixes this surgically:
-
-- **Zero Interference (VS Code)**: Uses only VS Code's official composable contribution points (`markdown.markdownItPlugins`, `markdown.previewStyles`, `markdown.previewScripts`). Never registers a custom editor, never overrides `workbench.editorAssociations`, and never touches any fence language other than `carousel`. Mermaid, KaTeX, GitHub Alerts, scroll-sync, and double-click-to-source continue working unchanged.
-- **Zero Interference (Obsidian)**: Uses only `registerMarkdownCodeBlockProcessor('carousel', ...)` + native `MarkdownRenderer.render(...)` inside a `MarkdownRenderChild`. Wikilinks (`![[...]]`), callouts, Mermaid, LaTeX, Dataview, themes, Live Preview, and Reading View remain completely untouched.
-- **Antigravity UX Parity**: Top navigation bar with `Previous` / `Next` controls, pill-style active pagination dots (with sliding window overflow), auto-captions from image alt text (with `dir="auto"` RTL support), focused keyboard & swipe navigation, click-to-zoom lightbox, lazy loading + adjacent preloading, print/PDF vertical expansion, and smart Windows/POSIX/`file:///` local path resolution.
+---
 
 ## Installation
 
-### Visual Studio Code
-
-1. **From a `.vsix` release (or local build)**:
-   ```bash
-   code --install-extension packages/vscode/markdown-carousel-0.1.0.vsix
-   ```
-   Or in VS Code: **Extensions** → `...` → **Install from VSIX...**
-2. **From source (development / F5)**:
-   ```bash
-   pnpm install
-   pnpm run build
-   ```
-   Open `packages/vscode` in VS Code and press `F5` to launch an Extension Development Host, then open `fixtures/sample-carousel.md` and toggle Markdown Preview (`Ctrl+Shift+V` / `Cmd+Shift+V`).
+### Visual Studio Code / Cursor / Windsurf / VSCodium
+- **VS Code Marketplace**: [Install `nader7x.markdown-carousel`](https://marketplace.visualstudio.com/items?itemName=nader7x.markdown-carousel)
+- **Open VSX Registry**: [Install for Cursor / Windsurf / VSCodium](https://open-vsx.org/extension/nader7x/markdown-carousel)
+- **Manual `.vsix`**:
+  ```bash
+  code --install-extension markdown-carousel-0.3.0.vsix
+  ```
 
 ### Obsidian
+- **Community Plugins / BRAT**: Search **Markdown Carousel** or add `Nader7x/markdown-carousel` in BRAT (strict semver tags without a leading `v`).
+- **Manual Vault Install**: Download `main.js`, `manifest.json`, and `styles.css` from the [latest release](https://github.com/Nader7x/markdown-carousel/releases/latest) into `<vault>/.obsidian/plugins/markdown-carousel/`.
 
-1. **BRAT (Beta Reviewer's Auto-update Tool)**:
-   Add `Nader7x/markdown-carousel` as a beta plugin in BRAT. (Release tags follow strict semver without a leading `v`, e.g. `0.1.0`.)
-2. **Manual Vault Install**:
-   Copy the three release assets into `<your-vault>/.obsidian/plugins/markdown-carousel/`:
-   - `packages/obsidian/main.js`
-   - `packages/obsidian/manifest.json`
-   - `packages/obsidian/styles.css`
-   Then enable **Markdown Carousel** in **Settings → Community plugins**.
+---
 
-## Supported Syntax & Optional Flags
+## Try in 10 Seconds
 
-Use a 3- or 4+ backtick (or tilde) fenced block with language `carousel`:
+Paste this into any Markdown file and open Preview (`Ctrl+Shift+V` in VS Code or Reading View in Obsidian):
 
-````markdown
-```carousel loop start=2 caption=on
-![Slide 1](./fixtures/assets/slide-1.svg)
+`````markdown
+````carousel theme=liquid-glass loop
+![01 — Dark Desktop](./fixtures/assets/slide-1.svg)
+<!-- slide: title="02 — Arabic RTL Caption (العربية)" -->
+![02 — البحث المتقدم](./fixtures/assets/slide-2.svg)
 <!-- slide -->
-![Slide 2](./fixtures/assets/slide-2.svg)
-<!-- slide -->
-### Slide 3 — Rich Markdown
-Nested code fences containing literal slide delimiter comments are safely ignored.
-```
+![03 — Mobile Portrait](./fixtures/assets/slide-3.svg)
 ````
+`````
 
-| Flag | Description |
-| :--- | :--- |
-| `loop` / `noloop` | Override wrap-around navigation for this carousel |
-| `caption=on` / `caption=off` | Show or hide the footer caption for this carousel |
-| `start=N` | Initial 1-based slide index (e.g. `start=2` opens on slide 2) |
+### Supported Info-String Flags
+
+| Flag | Example | Description |
+| :--- | :--- | :--- |
+| `theme=<name>` | `theme=liquid-glass` | Override theme (`auto`, `minimal`, `glass`, `liquid-glass`, `dimmed-glass`, `midnight`, `aurora`, `sunset`, `forest`, `warm`, `nord`, `contrast`) |
+| `layout=<mode>` | `layout=2up` | `single` (default) or side-by-side `2up` on wide panes (≥ 720px) |
+| `compare` | `compare` | Interactive Before/After split curtain for 2 image slides |
+| `filmstrip` | `filmstrip` | Show horizontal thumbnail strip below viewport |
+| `loop` / `noloop` | `loop` | Override wrap-around navigation |
+| `caption=on\|off` | `caption=off` | Show or hide footer captions |
+| `start=<N>` | `start=2` | Initial 1-based slide index |
+| `height=<len>` | `height=60vh` | Per-block max height override |
+| `fit=contain\|cover` | `fit=cover` | Media framing mode |
+| `autoplay=<Ns>` | `autoplay=4s` | Auto-advance every 1–60s (pauses on hover, focus, hidden tab, reduced motion) |
+
+---
 
 ## Configuration Reference
 
-### VS Code (`settings.json`)
-
-| Setting | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `markdownCarousel.loop` | `boolean` | `false` | Wrap from last slide to first (and vice versa) |
-| `markdownCarousel.showCaptions` | `boolean` | `true` | Show slide captions in the footer |
-| `markdownCarousel.showCounter` | `boolean` | `true` | Show `1 / N` counter in the footer |
-| `markdownCarousel.enableLightbox` | `boolean` | `true` | Enable click-to-zoom full-viewport lightbox |
-| `markdownCarousel.maxHeight` | `string` | `"72vh"` | Maximum CSS height for slide images |
-| `markdownCarousel.maxDots` | `number` | `16` | Max pagination dots before sliding window activates |
-| `markdownCarousel.resolveExternalLocalImages` | `boolean` | `true` | Inline allowlisted external local images as data URIs when workspace is trusted |
-| `markdownCarousel.maxInlineImageSizeMB` | `number` | `15` | Max file size (MB) for inlined external local images |
-
-Obsidian exposes the matching options (excluding `maxInlineImageSizeMB`) under **Settings → Markdown Carousel**. External absolute OS paths on Obsidian Desktop are lazily loaded via `Blob` URLs and automatically revoked on unload.
+| Setting | Default | Description |
+| :--- | :--- | :--- |
+| `markdownCarousel.theme` | `"auto"` | Global preview pane theme preset |
+| `markdownCarousel.loop` | `false` | Wrap from last slide to first (and vice versa) |
+| `markdownCarousel.showCaptions` | `true` | Show slide captions in footer (`dir="auto"`) |
+| `markdownCarousel.showCounter` | `true` | Show compact slide counter (`1 / N` or `1–2 / N`) |
+| `markdownCarousel.showFilmstrip` | `false` | Show thumbnail filmstrip below viewport |
+| `markdownCarousel.enableLightbox` | `true` | Enable Pan & Zoom Lightbox |
+| `markdownCarousel.rememberSlidePosition` | `true` | Persist active slide across reloads (bounded 200-entry store) |
+| `markdownCarousel.maxHeight` | `"72vh"` | Maximum CSS height for slide media |
+| `markdownCarousel.maxDots` | `16` | Max pagination dots before sliding window activates |
+| `markdownCarousel.resolveExternalLocalImages` | `true` | Read allowlisted external local media (VS Code trusted workspaces / Obsidian Desktop) |
+| `markdownCarousel.maxInlineImageSizeMB` | `15` | VS Code inline image size cap (MB) |
 
 ## External Local Images & Privacy
 
 - **Strictly read-only**: Neither extension ever writes, modifies, or deletes local files.
-- **Zero telemetry / zero external network calls**: All parsing, rendering, theming, and Lightbox interactions run 100% locally.
-- **Allowlisted & size-capped**: Only raster/vector image extensions (`.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, `.svg`, `.avif`) up to **15 MB** are loaded.
-- **VS Code**: External local paths outside the workspace are strictly gated behind `vscode.workspace.isTrusted` and `markdownCarousel.resolveExternalLocalImages`.
-- **Obsidian**: Node `fs` reads run exclusively on Desktop (`Platform.isDesktopApp`), never on Mobile (which hides the toggle and displays a clear diagnostic card suggesting vault-relative links or `![[wikilinks]]`), and can be disabled anytime in Settings.
+- **Zero telemetry / zero external network calls**: All parsing, rendering, theming, Lightbox, and Clipboard operations run 100% locally.
+- **Allowlisted & size-capped**: Images (`.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, `.svg`, `.avif`) capped at **15 MB**; videos (`.mp4`, `.webm`, `.mov`) streamed natively inside workspaces/vaults and capped at **50 MB** for external Desktop Blob URLs in Obsidian.
+- **VS Code**: External paths outside the workspace are gated behind `vscode.workspace.isTrusted`.
+- **Obsidian**: Node `fs` reads run exclusively on Desktop (`Platform.isDesktopApp`), never on Mobile (which hides the toggle and displays a clear diagnostic card suggesting vault-relative links or `![[wikilinks]]`).
 
-## Development & Verification
+## Development & Contributing
+
+See [`CONTRIBUTING.md`](./CONTRIBUTING.md) and [`AGENTS.md`](./AGENTS.md). Requires Node.js 26+ and pnpm 12+.
 
 ```bash
 pnpm install
-pnpm run typecheck
-pnpm run test
-pnpm run build
-pnpm run package:vscode
+pnpm run release:check && pnpm run check:css && pnpm run lint
+pnpm run typecheck && pnpm run test && pnpm run build
+pnpm run test:e2e && pnpm run package:vscode
 ```
 
-## Monorepo Structure
+---
 
-```text
-markdown-carousel/
-├── packages/
-│   ├── core/          # Zero-dependency parser, fence-aware splitter, path normalizer, CSS tokens
-│   ├── vscode/        # VS Code extension (markdown-it plugin + preview IIFE + scoped CSS)
-│   └── obsidian/      # Obsidian plugin (code block processor + Reading View & Live Preview)
-├── fixtures/          # Functional, edge-case, and stress-test Markdown galleries + SVG assets
-├── manifest.json      # Root Obsidian manifest (byte-identical to packages/obsidian/manifest.json)
-├── versions.json      # Root Obsidian version map (byte-identical to packages/obsidian/versions.json)
-├── PLAN.md            # Complete architectural & implementation specification
-├── AGENT_PROMPT.md    # Milestone-by-milestone implementation prompt
-├── AGENTS.md          # Repo engineering rules & zero-interference invariants
-└── RELEASING.md       # CI & dual-platform release guide
-```
-
-## License
-
-MIT — see [`LICENSE`](./LICENSE).
+<p align="center">
+  <a href="https://nader7x.github.io/markdown-carousel/"><strong>Try the Live Playground</strong></a> ·
+  <a href="https://github.com/Nader7x/markdown-carousel"><strong>Star on GitHub</strong></a> ·
+  <a href="https://github.com/Nader7x/markdown-carousel/issues"><strong>Report an Issue</strong></a> ·
+  MIT License
+</p>

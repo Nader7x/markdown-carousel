@@ -1,8 +1,12 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Nader7x/markdown-carousel/main/assets/logo.png" alt="Markdown Carousel logo" width="96" height="96" />
+  <img src="https://raw.githubusercontent.com/Nader7x/markdown-carousel/main/assets/logo.png" alt="Markdown Carousel logo" width="88" height="88" />
 </p>
 
 <h1 align="center">Markdown Carousel for VS Code</h1>
+
+<p align="center">
+  <strong>Interactive image carousels, before/after split comparisons, video walkthroughs &amp; zoomable galleries natively in VS Code's built-in Markdown preview — zero interference.</strong>
+</p>
 
 <p align="center">
   <a href="https://marketplace.visualstudio.com/items?itemName=nader7x.markdown-carousel"><img src="https://vsmarketplacebadges.dev/version-short/nader7x.markdown-carousel.svg?label=VS%20Marketplace&color=007acc" alt="Visual Studio Marketplace Version" /></a>
@@ -13,35 +17,50 @@
 </p>
 
 <p align="center">
-  <a href="https://marketplace.visualstudio.com/items?itemName=nader7x.markdown-carousel">VS Code Marketplace</a> ·
-  <a href="https://open-vsx.org/extension/nader7x/markdown-carousel">Open VSX (Cursor / Windsurf / VSCodium)</a> ·
+  <a href="https://nader7x.github.io/markdown-carousel/"><strong>Live Playground ↗</strong></a> ·
+  <a href="https://open-vsx.org/extension/nader7x/markdown-carousel">Open VSX (Cursor / Windsurf)</a> ·
   <a href="https://github.com/Nader7x/markdown-carousel#obsidian">Also for Obsidian</a>
 </p>
 
-Render Antigravity-style fenced `carousel` Markdown blocks natively inside **VS Code's built-in Markdown Preview** — with **zero interference** to existing previews, themes, or extensions.
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Nader7x/markdown-carousel/main/assets/demo-hero.gif" alt="Markdown Carousel interactive demo showing Liquid Glass, Arabic RTL captions, Aurora theme, and Overview Grid" width="800" />
+</p>
+
+## Before vs. After
+
+- **Stock VS Code**: Renders Antigravity/AI-agent `carousel` code blocks as raw text walls with broken Windows `C:/...` paths.
+- **Markdown Carousel**: Renders interactive slideshows, **Before/After split diffs**, **video slides**, **Overview Grid (`G`)**, and **Pan & Zoom Lightbox** natively inside VS Code's built-in preview — leaving Mermaid, KaTeX, alerts, and scroll-sync 100% untouched.
+
+## Interactive Before / After Compare (`compare`)
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Nader7x/markdown-carousel/main/assets/demo-compare.gif" alt="Interactive Before/After split compare slider demo" width="760" />
+</p>
 
 ## Screenshots
 
-### Liquid Glass Theme & Dot Hover Zoom
-![Markdown Carousel Liquid Glass Theme](https://raw.githubusercontent.com/Nader7x/markdown-carousel/main/assets/screenshot-carousel.png)
+| Liquid Glass Theme & Dot Hover Zoom | Fullscreen Lightbox |
+| :---: | :---: |
+| ![Markdown Carousel Liquid Glass Theme](https://raw.githubusercontent.com/Nader7x/markdown-carousel/main/assets/screenshot-carousel.png) | ![Markdown Carousel Fullscreen Lightbox](https://raw.githubusercontent.com/Nader7x/markdown-carousel/main/assets/screenshot-lightbox.png) |
 
-### Fullscreen Lightbox
-![Markdown Carousel Fullscreen Lightbox](https://raw.githubusercontent.com/Nader7x/markdown-carousel/main/assets/screenshot-lightbox.png)
+## Features (`0.3.0`)
 
-## Features
+- **Zero Interference**: Uses only `markdown.markdownItPlugins`, `markdown.previewStyles`, and `markdown.previewScripts`. Never replaces VS Code's preview or touches non-`carousel` fences.
+- **Before / After Split Compare (`compare`)**: Draggable & keyboard-accessible split curtain with corner badges and print stacking.
+- **Side-by-Side 2-Up (`layout=2up`)**: Responsive container-query pairing with automatic 1-up fallback on narrow split panes.
+- **Video & Animated Slides**: `.mp4`, `.webm`, `.mov`, and animated `.webp` with automatic pause on slide switch and Workspace Trust gating.
+- **Overview Grid (`G`) & Filmstrip (`filmstrip`)**: Instant jump across large screenshot galleries.
+- **Pan & Zoom Lightbox**: Fit → 400% zoom, `Ctrl`/`Cmd`+wheel zoom, drag-to-pan, and offline **Copy Image**.
+- **Per-Slide Directives & Autoplay**: `<!-- slide: title="..." caption="..." -->`, `height=`, `fit=cover|contain`, and `autoplay=4s`.
+- **Authoring Intelligence**: Fence info-string IntelliSense, hover docs, `carousel4` snippet, and **Insert Carousel from Folder** command (Command Palette + Explorer context menu).
+- **12 Scoped Themes**: `auto`, `minimal`, `glass`, `liquid-glass`, `dimmed-glass`, `midnight`, `aurora`, `sunset`, `forest`, `warm`, `nord`, and `contrast`.
 
-- **Zero Interference**: Uses only VS Code's official `markdown.markdownItPlugins`, `markdown.previewStyles`, and `markdown.previewScripts` contribution points. Never registers custom editors or touches non-`carousel` code fences (Mermaid, KaTeX, TypeScript, alerts, scroll-sync keep working unchanged).
-- **Antigravity UX Parity**: `Previous` / `Next` controls, pill-active/dot-inactive pagination with hover zoom and sliding overflow window, auto-captions (`dir="auto"` for Arabic RTL & English LTR), slide counter, and click-to-zoom lightbox.
-- **12 Scoped Themes**: `auto`, `minimal`, `glass`, `liquid-glass`, `dimmed-glass`, `midnight`, `aurora`, `sunset`, `forest`, `warm`, `nord`, and `contrast` — configurable globally or per block (`theme=liquid-glass`).
-- **Smart Local Path Resolution**: Rewrites in-workspace Windows/POSIX/`file:///` paths to relative paths automatically; inlines external local images only when the workspace is trusted (`vscode.workspace.isTrusted`) with an mtime-keyed LRU cache.
-- **Keyboard, Swipe & Print Ready**: Scoped keyboard navigation when focused (`←` / `→` / `Home` / `End` / `Enter`), touch/pointer horizontal swipe, lazy loading + adjacent preloading, and vertical expansion under `@media print`.
-
-## Syntax
+## Try in 10 Seconds
 
 `````markdown
 ````carousel theme=liquid-glass loop
 ![01 — Desktop Capture](./screenshots/01-desktop.png)
-<!-- slide -->
+<!-- slide: title="02 — Mobile Capture" -->
 ![02 — Mobile Capture](./screenshots/02-mobile.png)
 <!-- slide -->
 ### Rich Markdown Slide
@@ -49,28 +68,25 @@ Supports tables, callouts, lists, and nested 3-backtick code fences inside a 4-b
 ````
 `````
 
-| Flag | Description |
-| :--- | :--- |
-| `loop` / `noloop` | Override wrap-around navigation for this carousel |
-| `caption=on` / `caption=off` | Show or hide the footer caption for this carousel |
-| `start=N` | Initial 1-based slide index (e.g. `start=2`) |
-| `theme=<name>` | Override the preview theme for this carousel |
-
 ## Settings
 
 | Setting | Default | Description |
 | :--- | :--- | :--- |
-| `markdownCarousel.theme` | `"auto"` | Visual theme preset (`auto`, `minimal`, `glass`, `liquid-glass`, `dimmed-glass`, `midnight`, `aurora`, `sunset`, `forest`, `warm`, `nord`, `contrast`) |
+| `markdownCarousel.theme` | `"auto"` | Preview pane theme preset |
 | `markdownCarousel.loop` | `false` | Wrap from last slide to first (and vice versa) |
 | `markdownCarousel.showCaptions` | `true` | Show slide captions in the footer |
-| `markdownCarousel.showCounter` | `true` | Show compact `1 / N` counter in the footer |
-| `markdownCarousel.enableLightbox` | `true` | Enable click-to-zoom full-viewport lightbox |
-| `markdownCarousel.maxHeight` | `"72vh"` | Maximum CSS height for slide images |
+| `markdownCarousel.showCounter` | `true` | Show compact slide counter (`1 / N` or `1–2 / N`) |
+| `markdownCarousel.showFilmstrip` | `false` | Show horizontal thumbnail filmstrip below viewport |
+| `markdownCarousel.enableLightbox` | `true` | Enable Pan & Zoom Lightbox |
+| `markdownCarousel.rememberSlidePosition` | `true` | Persist active slide positions across reloads |
+| `markdownCarousel.maxHeight` | `"72vh"` | Maximum CSS height for slide media |
 | `markdownCarousel.maxDots` | `16` | Max pagination dots before sliding window activates |
 | `markdownCarousel.resolveExternalLocalImages` | `true` | Inline allowlisted external local images when workspace is trusted |
 | `markdownCarousel.maxInlineImageSizeMB` | `15` | Max file size (MB) for inlined external local images |
 
 ## Links
 
-- Source & issues: [Nader7x/markdown-carousel](https://github.com/Nader7x/markdown-carousel)
-- License: [MIT](https://github.com/Nader7x/markdown-carousel/blob/main/LICENSE)
+- **Live Playground**: [nader7x.github.io/markdown-carousel](https://nader7x.github.io/markdown-carousel/)
+- **Source & Issues**: [Nader7x/markdown-carousel](https://github.com/Nader7x/markdown-carousel)
+- **Obsidian Companion Plugin**: [GitHub Releases / BRAT](https://github.com/Nader7x/markdown-carousel/releases/latest)
+- **License**: [MIT](https://github.com/Nader7x/markdown-carousel/blob/main/LICENSE)

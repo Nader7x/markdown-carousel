@@ -11,6 +11,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Video & animated walkthrough slides** (`.mp4`, `.webm`, `.mov`, plus animated `.webp`) with `<video controls playsinline preload="metadata">`, automatic pause on slide switch, trust gating in VS Code, and 50 MB desktop streaming Blob URL cap in Obsidian.
 - **VS Code fence authoring intelligence**: `CompletionItemProvider` & `HoverProvider` strictly scoped to `carousel` opening fence lines (synced directly with `CAROUSEL_THEMES`), plus `carousel` / `carousel4` and `slide` Markdown snippets.
 - **Per-slide metadata directives** (`<!-- slide: title="..." caption="..." -->`) with full backward compatibility for `<!-- slide -->`, plus `height=`, `fit=contain|cover`, and `autoplay=<N>s` overrides (play/pause toggle, pauses on hover/focus/hidden tab/`prefers-reduced-motion: reduce`, timer cleanup in `onunload()`).
+- Zero-install **Interactive Web Demo Playground** (`docs/` + GitHub Pages workflow) with live theme switcher, Compare slider, 2-Up layout, and live Markdown sandbox.
+- Animated **Hero demo GIF**, **Before/After Compare demo GIF**, silent launch MP4, and `1280×640` OpenGraph social preview banner, plus broadened ASO metadata & Feature Matrix in both READMEs.
 
 ## [0.2.2] - 2026-12-27
 

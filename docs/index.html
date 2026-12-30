@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Markdown Carousel — Interactive Playground (VS Code + Obsidian)</title>
+  <meta name="description" content="Try Markdown Carousel right in your browser: 12 themes including Liquid Glass, Overview Grid (G), Pan & Zoom Lightbox, Before/After Compare slider, and 2-Up layout." />
+  <link rel="icon" type="image/svg+xml" href="./assets/logo.svg" />
+  <link rel="stylesheet" href="./assets/carousel.css" />
+  <style>
+    :root {
+      --pg-bg: #0b1120;
+      --pg-surface: rgba(15, 23, 42, 0.72);
+      --pg-border: rgba(148, 163, 184, 0.22);
+      --pg-fg: #f1f5f9;
+      --pg-muted: #94a3b8;
+      --pg-accent: #38bdf8;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      color: var(--pg-fg);
+      background:
+        radial-gradient(circle at 12% 10%, rgba(56, 189, 248, 0.24), transparent 40%),
+        radial-gradient(circle at 88% 18%, rgba(129, 140, 248, 0.22), transparent 42%),
+        radial-gradient(circle at 50% 90%, rgba(45, 212, 191, 0.14), transparent 45%),
+        var(--pg-bg);
+    }
+
+    .pg-wrap {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 2.25rem 1.25rem 4rem;
+    }
+
+    .pg-hero {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    .pg-logo {
+      width: 72px;
+      height: 72px;
+      margin-bottom: 0.75rem;
+      border-radius: 16px;
+      box-shadow: 0 10px 30px rgba(56, 189, 248, 0.22);
+    }
+
+    .pg-hero h1 {
+      margin: 0 0 0.5rem;
+      font-size: clamp(1.75rem, 4vw, 2.5rem);
+      letter-spacing: -0.025em;
+    }
+
+    .pg-hero p {
+      margin: 0 auto 1.35rem;
+      max-width: 650px;
+      color: var(--pg-muted);
+      font-size: 1.02rem;
+      line-height: 1.55;
+    }
+
+    .pg-ctas {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.65rem;
+    }
+
+    .pg-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.55rem 1rem;
+      border-radius: 8px;
+      border: 1px solid var(--pg-border);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--pg-fg);
+      text-decoration: none;
+      font-size: 0.875rem;
+      font-weight: 500;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+
+    .pg-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+
+    .pg-btn-primary {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+
+    .pg-btn-primary:hover {
+      background: #0369a1;
+    }
+
+    .pg-card {
+      margin: 1.75rem 0;
+      padding: 1.25rem;
+      border-radius: 14px;
+      border: 1px solid var(--pg-border);
+      background: var(--pg-surface);
+    }
+
+    .pg-card h2 {
+      margin: 0 0 0.3rem;
+      font-size: 1.15rem;
+    }
+
+    .pg-card-desc {
+      margin: 0 0 1rem;
+      color: var(--pg-muted);
+      font-size: 0.875rem;
+    }
+
+    .pg-themes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-bottom: 1rem;
+    }
+
+    .pg-theme-chip {
+      appearance: none;
+      border: 1px solid var(--pg-border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--pg-muted);
+      padding: 0.32rem 0.7rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: all 140ms ease;
+    }
+
+    .pg-theme-chip:hover {
+      color: var(--pg-fg);
+      border-color: rgba(255, 255, 255, 0.38);
+    }
+
+    .pg-theme-chip[aria-pressed="true"] {
+      color: #0b1120;
+      background: var(--pg-accent);
+      border-color: var(--pg-accent);
+      font-weight: 600;
+    }
+
+    .pg-editor-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1rem;
+    }
+
+    @media (min-width: 820px) {
+      .pg-editor-grid {
+        grid-template-columns: 1fr 1.15fr;
+        align-items: start;
+      }
+    }
+
+    .pg-textarea {
+      width: 100%;
+      min-height: 240px;
+      padding: 0.85rem;
+      border-radius: 10px;
+      border: 1px solid var(--pg-border);
+      background: #020617;
+      color: #e2e8f0;
+      font-family: SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.82rem;
+      line-height: 1.5;
+      resize: vertical;
+    }
+
+    .pg-footer {
+      text-align: center;
+      margin-top: 2.5rem;
+      color: var(--pg-muted);
+      font-size: 0.85rem;
+    }
+
+    .pg-footer a {
+      color: var(--pg-accent);
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <main class="pg-wrap">
+    <header class="pg-hero">
+      <img class="pg-logo" src="./assets/logo.svg" alt="Markdown Carousel logo" />
+      <h1>Markdown Carousel</h1>
+      <p>
+        Interactive image carousels, before/after split comparisons, video walkthroughs, and zoomable galleries natively inside <strong>VS Code</strong> and <strong>Obsidian</strong> — with <strong>zero interference</strong> to your preview, themes, or plugins.
+      </p>
+      <div class="pg-ctas">
+        <a class="pg-btn pg-btn-primary" href="https://marketplace.visualstudio.com/items?itemName=nader7x.markdown-carousel">Install on VS Code</a>
+        <a class="pg-btn" href="https://open-vsx.org/extension/nader7x/markdown-carousel">Open VSX (Cursor / Windsurf)</a>
+        <a class="pg-btn" href="https://github.com/Nader7x/markdown-carousel/releases/latest">Obsidian / BRAT Release</a>
+        <a class="pg-btn" href="https://github.com/Nader7x/markdown-carousel">GitHub ★</a>
+      </div>
+    </header>
+
+    <section class="pg-card">
+      <h2>1. Interactive Gallery + 12 Live Themes</h2>
+      <p class="pg-card-desc">
+        Pick a theme below, hover or click the dots, press <strong>G</strong> for the Overview Grid, click <strong>⤢</strong> for the Pan &amp; Zoom Lightbox, or swipe horizontally on mobile.
+      </p>
+      <div class="pg-themes" id="pg-theme-bar" role="group" aria-label="Preview themes"></div>
+
+      <section
+        id="pg-hero-carousel"
+        class="mdc-carousel"
+        role="region"
+        aria-roledescription="carousel"
+        aria-label="Hero demo carousel"
+        tabindex="0"
+        data-mdc-carousel
+        data-mdc-id="pg-hero"
+        data-mdc-slide-count="3"
+        data-mdc-initial-index="0"
+        data-mdc-loop="true"
+        data-mdc-show-captions="true"
+        data-mdc-show-counter="true"
+        data-mdc-enable-lightbox="true"
+        data-mdc-max-dots="16"
+        data-mdc-remember="false"
+        data-mdc-theme="liquid-glass"
+        style="--mdc-max-height: 440px"
+      >
+        <div class="mdc-header">
+          <button type="button" class="mdc-nav-btn" data-mdc-prev aria-label="Previous slide">Previous</button>
+          <div class="mdc-dots" data-mdc-dots role="tablist" aria-label="Slide pagination"></div>
+          <button type="button" class="mdc-nav-btn" data-mdc-next aria-label="Next slide">Next</button>
+        </div>
+        <div class="mdc-viewport">
+          <div class="mdc-slide mdc-slide-image" role="group" aria-roledescription="slide" data-mdc-slide="0" data-active="true" data-mdc-caption="01 — Desktop Landscape Capture (EN LTR)">
+            <p><img src="./assets/slide-1.svg" alt="01 — Desktop Landscape Capture (EN LTR)" /></p>
+          </div>
+          <div class="mdc-slide mdc-slide-image" role="group" aria-roledescription="slide" data-mdc-slide="1" data-active="false" data-mdc-caption="02 — البحث المتقدم /ar/search?q=هودي (AR RTL)" hidden>
+            <p><img src="./assets/slide-2.svg" alt="02 — البحث المتقدم /ar/search?q=هودي (AR RTL)" loading="lazy" /></p>
+          </div>
+          <div class="mdc-slide mdc-slide-image" role="group" aria-roledescription="slide" data-mdc-slide="2" data-active="false" data-mdc-caption="03 — Mobile Portrait Capture (390×844)" hidden>
+            <p><img src="./assets/slide-3.svg" alt="03 — Mobile Portrait Capture (390×844)" loading="lazy" /></p>
+          </div>
+        </div>
+        <div class="mdc-overview-grid" data-mdc-grid hidden></div>
+        <div class="mdc-filmstrip" data-mdc-filmstrip hidden></div>
+        <div class="mdc-footer">
+          <span class="mdc-caption" data-mdc-caption-display dir="auto">01 — Desktop Landscape Capture (EN LTR)</span>
+          <div class="mdc-meta">
+            <span class="mdc-counter" data-mdc-counter>1 / 3</span>
+            <button type="button" class="mdc-expand-btn" data-mdc-grid-toggle aria-label="Toggle overview grid (G)" title="Overview grid (G)">⊞</button>
+            <button type="button" class="mdc-expand-btn" data-mdc-expand aria-label="Open slide image in lightbox" title="Expand image">⤢</button>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <section class="pg-card">
+      <h2>2. Before / After Split Compare (<code>compare</code>)</h2>
+      <p class="pg-card-desc">Drag the split handle or focus it and use <strong>← / →</strong> (hold Shift for larger steps) to audit visual diffs.</p>
+      <section
+        class="mdc-carousel"
+        role="region"
+        aria-roledescription="carousel"
+        aria-label="Before and after comparison"
+        tabindex="0"
+        data-mdc-carousel
+        data-mdc-id="pg-compare"
+        data-mdc-compare="true"
+        data-mdc-slide-count="2"
+        data-mdc-theme="midnight"
+        style="--mdc-max-height: 380px"
+      >
+        <div class="mdc-viewport">
+          <div class="mdc-compare" data-mdc-compare-container>
+            <div class="mdc-compare-layer">
+              <img class="mdc-compare-img" src="./assets/slide-1.svg" alt="Before (v1 Dark)" />
+              <span class="mdc-compare-badge mdc-compare-badge-before" dir="auto">Before (v1 Dark)</span>
+            </div>
+            <div class="mdc-compare-layer mdc-compare-after">
+              <img class="mdc-compare-img" src="./assets/slide-2.svg" alt="After (v2 Light)" />
+              <span class="mdc-compare-badge mdc-compare-badge-after" dir="auto">After (v2 Light)</span>
+            </div>
+            <div class="mdc-compare-handle" data-mdc-compare-handle role="slider" tabindex="0" aria-label="Before and after split slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></div>
+          </div>
+        </div>
+        <div class="mdc-footer">
+          <span class="mdc-caption" dir="auto">Before (v1 Dark) ↔ After (v2 Light)</span>
+        </div>
+      </section>
+    </section>
+
+    <section class="pg-card">
+      <h2>3. Side-by-Side 2-Up Layout (<code>layout=2up</code>)</h2>
+      <p class="pg-card-desc">Shows two consecutive slides side by side on wide panes (≥ 720px) and automatically collapses to 1-up on phones.</p>
+      <section
+        class="mdc-carousel"
+        role="region"
+        aria-roledescription="carousel"
+        aria-label="2-Up demo carousel"
+        tabindex="0"
+        data-mdc-carousel
+        data-mdc-id="pg-2up"
+        data-mdc-layout="2up"
+        data-mdc-slide-count="3"
+        data-mdc-initial-index="0"
+        data-mdc-loop="false"
+        data-mdc-show-captions="true"
+        data-mdc-show-counter="true"
+        data-mdc-enable-lightbox="true"
+        data-mdc-max-dots="16"
+        data-mdc-remember="false"
+        data-mdc-theme="aurora"
+        style="--mdc-max-height: 360px"
+      >
+        <div class="mdc-header">
+          <button type="button" class="mdc-nav-btn" data-mdc-prev aria-label="Previous slide">Previous</button>
+          <div class="mdc-dots" data-mdc-dots role="tablist" aria-label="Slide pagination"></div>
+          <button type="button" class="mdc-nav-btn" data-mdc-next aria-label="Next slide">Next</button>
+        </div>
+        <div class="mdc-viewport">
+          <div class="mdc-slide mdc-slide-image" role="group" data-mdc-slide="0" data-active="true" data-mdc-caption="01 — Dark Desktop">
+            <p><img src="./assets/slide-1.svg" alt="01 — Dark Desktop" /></p>
+          </div>
+          <div class="mdc-slide mdc-slide-image" role="group" data-mdc-slide="1" data-active="true" data-mdc-caption="02 — Light Contrast">
+            <p><img src="./assets/slide-2.svg" alt="02 — Light Contrast" /></p>
+          </div>
+          <div class="mdc-slide mdc-slide-image" role="group" data-mdc-slide="2" data-active="false" data-mdc-caption="03 — Mobile Portrait" hidden>
+            <p><img src="./assets/slide-3.svg" alt="03 — Mobile Portrait" /></p>
+          </div>
+        </div>
+        <div class="mdc-overview-grid" data-mdc-grid hidden></div>
+        <div class="mdc-filmstrip" data-mdc-filmstrip hidden></div>
+        <div class="mdc-footer">
+          <span class="mdc-caption" data-mdc-caption-display dir="auto"></span>
+          <div class="mdc-meta">
+            <span class="mdc-counter" data-mdc-counter>1–2 / 3</span>
+            <button type="button" class="mdc-expand-btn" data-mdc-grid-toggle aria-label="Toggle overview grid (G)" title="Overview grid (G)">⊞</button>
+            <button type="button" class="mdc-expand-btn" data-mdc-expand aria-label="Open slide image in lightbox" title="Expand image">⤢</button>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <section class="pg-card">
+      <h2>4. Live Syntax Sandbox</h2>
+      <p class="pg-card-desc">Edit the fenced <code>carousel</code> block below and watch it render instantly.</p>
+      <div class="pg-editor-grid">
+        <textarea id="pg-md-input" class="pg-textarea" spellcheck="false">````carousel theme=dimmed-glass loop
+![01 — First Capture](./assets/slide-1.svg)
+&lt;!-- slide: title="02 — Custom Directive Title" --&gt;
+![02 — Second Capture](./assets/slide-2.svg)
+&lt;!-- slide --&gt;
+![03 — Portrait Capture](./assets/slide-3.svg)
+````</textarea>
+        <div id="pg-md-output"></div>
+      </div>
+    </section>
+
+    <footer class="pg-footer">
+      MIT Licensed · Zero telemetry · Zero network calls ·
+      <a href="https://github.com/Nader7x/markdown-carousel">Nader7x/markdown-carousel</a>
+    </footer>
+  </main>
+
+  <script src="./assets/preview.js"></script>
+  <script>
+    (function () {
+      var THEMES = [
+        'liquid-glass', 'dimmed-glass', 'aurora', 'sunset',
+        'forest', 'nord', 'midnight', 'glass',
+        'warm', 'minimal', 'contrast', 'auto'
+      ];
+      var hero = document.getElementById('pg-hero-carousel');
+      var bar = document.getElementById('pg-theme-bar');
+
+      function setHeroTheme(theme) {
+        if (theme === 'auto') hero.removeAttribute('data-mdc-theme');
+        else hero.setAttribute('data-mdc-theme', theme);
+        Array.from(bar.children).forEach(function (btn) {
+          btn.setAttribute('aria-pressed', btn.dataset.theme === theme ? 'true' : 'false');
+        });
+      }
+
+      THEMES.forEach(function (theme) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pg-theme-chip';
+        btn.dataset.theme = theme;
+        btn.textContent = theme;
+        btn.setAttribute('aria-pressed', theme === 'liquid-glass' ? 'true' : 'false');
+        btn.addEventListener('click', function () { setHeroTheme(theme); });
+        bar.appendChild(btn);
+      });
+
+      var input = document.getElementById('pg-md-input');
+      var output = document.getElementById('pg-md-output');
+
+      function renderSandbox() {
+        var raw = input.value.replace(/\r\n?/g, '\n');
+        var lines = raw.split('\n');
+        var first = lines[0] || '';
+        var m = first.match(/^ {0,3}(?:`{3,}|~{3,})\s*carousel(.*)$/i);
+        var info = m ? m[1] : '';
+        var bodyLines = m ? lines.slice(1) : lines;
+        if (bodyLines.length && /^ {0,3}(?:`{3,}|~{3,})\s*$/.test(bodyLines[bodyLines.length - 1])) {
+          bodyLines = bodyLines.slice(0, -1);
+        }
+
+        var slides = [];
+        var buf = [];
+        var title = '';
+        bodyLines.forEach(function (line) {
+          var d = line.match(/^\s*<!--\s*slide(?:\s*:\s*(.*?))?\s*-->\s*$/i);
+          if (d) {
+            if (buf.join('\n').trim()) slides.push({ text: buf.join('\n').trim(), title: title });
+            buf = [];
+            var tm = (d[1] || '').match(/title\s*=\s*"([^"]+)"/i);
+            title = tm ? tm[1] : '';
+          } else {
+            buf.push(line);
+          }
+        });
+        if (buf.join('\n').trim()) slides.push({ text: buf.join('\n').trim(), title: title });
+
+        var themeMatch = info.match(/\btheme=([\w-]+)/i);
+        var theme = themeMatch ? themeMatch[1] : 'auto';
+        var loop = /\bloop\b/i.test(info);
+
+        var sec = document.createElement('section');
+        sec.className = 'mdc-carousel';
+        sec.tabIndex = 0;
+        sec.setAttribute('data-mdc-carousel', '');
+        sec.setAttribute('data-mdc-id', 'pg-sandbox-' + Math.random().toString(36).slice(2, 7));
+        sec.setAttribute('data-mdc-slide-count', String(slides.length));
+        sec.setAttribute('data-mdc-loop', loop ? 'true' : 'false');
+        sec.setAttribute('data-mdc-remember', 'false');
+        if (theme !== 'auto') sec.setAttribute('data-mdc-theme', theme);
+        sec.style.setProperty('--mdc-max-height', '260px');
+
+        var header = document.createElement('div');
+        header.className = 'mdc-header';
+        header.innerHTML =
+          '<button type="button" class="mdc-nav-btn" data-mdc-prev>Previous</button>' +
+          '<div class="mdc-dots" data-mdc-dots></div>' +
+          '<button type="button" class="mdc-nav-btn" data-mdc-next>Next</button>';
+
+        var viewport = document.createElement('div');
+        viewport.className = 'mdc-viewport';
+        slides.forEach(function (sl, i) {
+          var el = document.createElement('div');
+          el.className = 'mdc-slide mdc-slide-image';
+          el.setAttribute('data-mdc-slide', String(i));
+          el.setAttribute('data-active', i === 0 ? 'true' : 'false');
+          if (i > 0) el.hidden = true;
+          var im = sl.text.match(/!\[([^\]]*)\]\(([^)]+)\)/);
+          var cap = sl.title || (im ? im[1] : sl.text.slice(0, 40));
+          el.setAttribute('data-mdc-caption', cap);
+          if (im) {
+            var p = document.createElement('p');
+            var img = document.createElement('img');
+            img.src = im[2];
+            img.alt = im[1];
+            p.appendChild(img);
+            el.appendChild(p);
+          } else {
+            el.textContent = sl.text;
+          }
+          viewport.appendChild(el);
+        });
+
+        var grid = document.createElement('div');
+        grid.className = 'mdc-overview-grid';
+        grid.setAttribute('data-mdc-grid', '');
+        grid.hidden = true;
+
+        var footer = document.createElement('div');
+        footer.className = 'mdc-footer';
+        footer.innerHTML =
+          '<span class="mdc-caption" data-mdc-caption-display dir="auto"></span>' +
+          '<div class="mdc-meta"><span class="mdc-counter" data-mdc-counter></span>' +
+          '<button type="button" class="mdc-expand-btn" data-mdc-grid-toggle title="Overview grid (G)">⊞</button>' +
+          '<button type="button" class="mdc-expand-btn" data-mdc-expand title="Expand">⤢</button></div>';
+
+        sec.append(header, viewport, grid, footer);
+        output.textContent = '';
+        output.appendChild(sec);
+      }
+
+      input.addEventListener('input', renderSandbox);
+      renderSandbox();
+    })();
+  </script>
+</body>
+</html>

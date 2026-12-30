@@ -3,7 +3,7 @@
   "name": "Markdown Carousel",
   "version": "0.3.0",
   "minAppVersion": "1.5.0",
-  "description": "Render Antigravity-style fenced carousel Markdown blocks with zero interference across Reading View and Live Preview.",
+  "description": "Interactive image carousels, slideshow galleries, before/after comparisons, and zoomable lightbox in Reading View & Live Preview — zero interference, full Antigravity support.",
   "author": "Nader7x",
   "authorUrl": "https://github.com/Nader7x",
   "isDesktopOnly": false

@@ -1,11 +1,20 @@
 {
   "name": "@markdown-carousel/vscode",
   "displayName": "Markdown Carousel",
-  "description": "Render Antigravity-style fenced carousel Markdown blocks inside VS Code's built-in Markdown preview with zero interference.",
+  "description": "Interactive image carousels, slideshows, before/after split comparisons, and video galleries natively in VS Code's built-in Markdown preview — zero interference, full Antigravity support.",
   "version": "0.3.0",
   "publisher": "nader7x",
   "icon": "icon.png",
   "license": "MIT",
+  "homepage": "https://nader7x.github.io/markdown-carousel/",
+  "bugs": {
+    "url": "https://github.com/Nader7x/markdown-carousel/issues"
+  },
+  "qna": "marketplace",
+  "galleryBanner": {
+    "color": "#0d1117",
+    "theme": "dark"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/Nader7x/markdown-carousel.git"
@@ -23,8 +32,17 @@
     "carousel",
     "slideshow",
     "gallery",
+    "image-slider",
+    "lightbox",
+    "before-after",
+    "compare",
+    "markdown-preview",
     "antigravity",
-    "preview"
+    "cursor",
+    "windsurf",
+    "screenshots",
+    "video",
+    "obsidian"
   ],
   "main": "./dist/extension.js",
   "activationEvents": [],
