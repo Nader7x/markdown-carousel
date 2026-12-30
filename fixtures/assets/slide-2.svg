@@ -1,8 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="750" viewBox="0 0 1200 750">
-  <rect width="1200" height="750" fill="#f8fafc"/>
-  <rect x="48" y="48" width="1104" height="654" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
-  <text x="96" y="140" fill="#0f172a" font-family="monospace" font-size="36" font-weight="700">SLIDE 02 — LIGHT SURFACE CONTRAST</text>
-  <text x="96" y="196" fill="#475569" font-family="monospace" font-size="22">Tests crisp hairline framing on light and dark editor themes</text>
-  <rect x="96" y="260" width="1008" height="340" fill="#f1f5f9" stroke="#94a3b8" stroke-width="2"/>
-  <text x="140" y="440" fill="#0f172a" font-family="monospace" font-size="26">Sign In / Account Surface Mockup</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="750" viewBox="0 0 1200 750"><rect width="1200" height="750" fill="#f8fafc"/><rect width="1104" height="654" x="48" y="48" fill="#fff" stroke="#cbd5e1" stroke-width="2"/><text x="96" y="140" fill="#0f172a" font-family="monospace" font-size="36" font-weight="700">SLIDE 02 — LIGHT SURFACE CONTRAST</text><text x="96" y="196" fill="#475569" font-family="monospace" font-size="22">Tests crisp hairline framing on light and dark editor themes</text><rect width="1008" height="340" x="96" y="260" fill="#f1f5f9" stroke="#94a3b8" stroke-width="2"/><text x="140" y="440" fill="#0f172a" font-family="monospace" font-size="26">Sign In / Account Surface Mockup</text></svg>
