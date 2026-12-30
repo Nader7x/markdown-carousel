@@ -40,10 +40,16 @@ function augmentObsidianDom(el: HTMLElement): HTMLElement {
     return child;
   };
   anyEl.createEl = createEl;
-  anyEl.createDiv = function (this: HTMLElement, opts?: { cls?: string; text?: string; attr?: Record<string, string> }) {
+  anyEl.createDiv = function (
+    this: HTMLElement,
+    opts?: { cls?: string; text?: string; attr?: Record<string, string> },
+  ) {
     return createEl.call(this, 'div', opts);
   };
-  anyEl.createSpan = function (this: HTMLElement, opts?: { cls?: string; text?: string; attr?: Record<string, string> }) {
+  anyEl.createSpan = function (
+    this: HTMLElement,
+    opts?: { cls?: string; text?: string; attr?: Record<string, string> },
+  ) {
     return createEl.call(this, 'span', opts);
   };
   return el;
@@ -216,7 +222,9 @@ describe('CarouselRenderChild', () => {
     view.onload();
 
     expect(container.querySelector('.mdc-unresolved-title')?.textContent).toContain('mobile');
-    expect(container.querySelector('.mdc-unresolved-path')?.textContent).toBe('C:/Users/example/shot.png');
+    expect(container.querySelector('.mdc-unresolved-path')?.textContent).toBe(
+      'C:/Users/example/shot.png',
+    );
     expect(container.querySelector('.mdc-unresolved-hint')?.textContent).toContain('wikilinks');
   });
 });

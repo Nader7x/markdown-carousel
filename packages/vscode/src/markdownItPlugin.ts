@@ -202,9 +202,15 @@ export function createCarouselMarkdownItPlugin(
           // Ensure non-active slides use lazy loading + async decoding on initial paint.
           const isInitial = i === initialIndex;
           if (!isInitial) {
-            renderedSlide = renderedSlide.replace(/<img\b(?![^>]*\bloading=)/gi, '<img loading="lazy" decoding="async"');
+            renderedSlide = renderedSlide.replace(
+              /<img\b(?![^>]*\bloading=)/gi,
+              '<img loading="lazy" decoding="async"',
+            );
           } else {
-            renderedSlide = renderedSlide.replace(/<img\b(?![^>]*\bdecoding=)/gi, '<img decoding="async"');
+            renderedSlide = renderedSlide.replace(
+              /<img\b(?![^>]*\bdecoding=)/gi,
+              '<img decoding="async"',
+            );
           }
         }
 

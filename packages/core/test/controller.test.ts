@@ -41,7 +41,13 @@ describe('shared core controller', () => {
     const onPrev = vi.fn();
     const cleanup = attachSwipeHandler(el, onNext, onPrev);
 
-    const makePointer = (type: string, clientX: number, clientY: number, isPrimary = true, pointerId = 1) => {
+    const makePointer = (
+      type: string,
+      clientX: number,
+      clientY: number,
+      isPrimary = true,
+      pointerId = 1,
+    ) => {
       const ev = new Event(type, { bubbles: true }) as PointerEvent;
       Object.defineProperties(ev, {
         clientX: { value: clientX },

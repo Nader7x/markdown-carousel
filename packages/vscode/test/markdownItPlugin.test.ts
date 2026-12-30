@@ -80,13 +80,9 @@ describe('Carousel rendering', () => {
 
   it('guards against nested carousel recursion', () => {
     const { withPlugin } = createPair();
-    const md = [
-      '`````carousel',
-      '````carousel',
-      '![Inner](./inner.png)',
-      '````',
-      '`````',
-    ].join('\n');
+    const md = ['`````carousel', '````carousel', '![Inner](./inner.png)', '````', '`````'].join(
+      '\n',
+    );
 
     const html = withPlugin.render(md);
     const regionMatches = html.match(/data-mdc-carousel/g) ?? [];

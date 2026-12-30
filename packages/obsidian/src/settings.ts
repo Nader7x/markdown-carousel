@@ -22,37 +22,37 @@ export const DEFAULT_SETTINGS: MarkdownCarouselSettings = {
   enableLightbox: true,
   maxHeight: '72vh',
   maxDots: 16,
-  resolveExternalLocalImages: true,
+  resolveExternalLocalImages: false,
   theme: 'auto',
   showFilmstrip: false,
   rememberSlidePosition: true,
 };
 
 const THEME_LABELS: Record<CarouselTheme, string> = {
-  auto: 'Auto (Follow Obsidian)',
+  auto: 'Auto (follow Obsidian)',
   minimal: 'Minimal',
-  glass: 'Frosted Glass',
-  'liquid-glass': 'Liquid Glass',
-  'dimmed-glass': 'Dimmed Glass',
-  midnight: 'Midnight Slate',
+  glass: 'Frosted glass',
+  'liquid-glass': 'Liquid glass',
+  'dimmed-glass': 'Dimmed glass',
+  midnight: 'Midnight slate',
   aurora: 'Aurora',
-  sunset: 'Sunset Dusk',
-  forest: 'Deep Forest',
-  warm: 'Warm Paper',
-  nord: 'Nord Frost',
-  contrast: 'High Contrast',
+  sunset: 'Sunset dusk',
+  forest: 'Deep forest',
+  warm: 'Warm paper',
+  nord: 'Nord frost',
+  contrast: 'High contrast',
 };
 
 const PREVIEW_CAPTIONS = Platform.isMobile
   ? [
-      '01 — Live Theme Preview (Tap dots or swipe!)',
-      '02 — Translucent Blur & Touch-Friendly Controls',
-      '03 — Instant Switch Across Open Notes',
+      '01 — Live theme preview (tap dots or swipe)',
+      '02 — Translucent blur and touch-friendly controls',
+      '03 — Instant switch across open notes',
     ]
   : [
-      '01 — Live Theme Preview (Hover the dots!)',
-      '02 — Translucent Blur & Specular Controls',
-      '03 — Instant Switch Across Open Notes',
+      '01 — Live theme preview (hover the dots)',
+      '02 — Translucent blur and specular controls',
+      '03 — Instant switch across open notes',
     ];
 
 export class CarouselSettingTab extends PluginSettingTab {
@@ -63,7 +63,10 @@ export class CarouselSettingTab extends PluginSettingTab {
     super(app, plugin);
   }
 
-  private renderThemePreview(parent: HTMLElement, initialTheme: CarouselTheme): (theme: CarouselTheme) => void {
+  private renderThemePreview(
+    parent: HTMLElement,
+    initialTheme: CarouselTheme,
+  ): (theme: CarouselTheme) => void {
     const backdrop = parent.createDiv({ cls: 'mdc-settings-preview-backdrop' });
     const card = backdrop.createDiv({
       cls: 'mdc-carousel mdc-settings-preview-card',
@@ -125,10 +128,11 @@ export class CarouselSettingTab extends PluginSettingTab {
       nextBtn.disabled = idx === PREVIEW_CAPTIONS.length - 1;
       captionEl.textContent = PREVIEW_CAPTIONS[idx] ?? '';
       counterEl.textContent = `${idx + 1} / ${PREVIEW_CAPTIONS.length}`;
-      sampleTitle.textContent = THEME_LABELS[this.plugin.settings.theme] ?? this.plugin.settings.theme;
+      sampleTitle.textContent =
+        THEME_LABELS[this.plugin.settings.theme] ?? this.plugin.settings.theme;
       sampleSub.textContent = Platform.isMobile
         ? `theme=${this.plugin.settings.theme} · Tap dots or arrows to preview`
-        : `theme=${this.plugin.settings.theme} · Try hovering dots or clicking Next`;
+        : `theme=${this.plugin.settings.theme} · Hover dots or click Next`;
       dotBtns.forEach((btn, dotIdx) => {
         btn.classList.toggle('mdc-dot-active', dotIdx === idx);
       });
@@ -191,7 +195,9 @@ export class CarouselSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName('Show captions')
-      .setDesc('Display slide captions extracted from image alt text, wikilink aliases, or headings.')
+      .setDesc(
+        'Display slide captions extracted from image alt text, wikilink aliases, or headings.',
+      )
       .addToggle((toggle) =>
         toggle.setValue(this.plugin.settings.showCaptions).onChange(async (value) => {
           this.plugin.settings.showCaptions = value;
@@ -250,7 +256,9 @@ export class CarouselSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName('Show thumbnail filmstrip')
-      .setDesc('Display a horizontal thumbnail strip below the carousel viewport (overridable per block with filmstrip).')
+      .setDesc(
+        'Display a horizontal thumbnail strip below the carousel viewport (overridable per block with filmstrip).',
+      )
       .addToggle((toggle) =>
         toggle.setValue(this.plugin.settings.showFilmstrip).onChange(async (value) => {
           this.plugin.settings.showFilmstrip = value;
@@ -260,7 +268,9 @@ export class CarouselSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName('Remember slide position')
-      .setDesc('Persist active slide indices across Obsidian reloads (bounded 200-entry local storage).')
+      .setDesc(
+        'Persist active slide indices across Obsidian reloads (bounded 200-entry local storage).',
+      )
       .addToggle((toggle) =>
         toggle.setValue(this.plugin.settings.rememberSlidePosition).onChange(async (value) => {
           this.plugin.settings.rememberSlidePosition = value;
@@ -273,8 +283,10 @@ export class CarouselSettingTab extends PluginSettingTab {
 
     if (Platform.isDesktopApp) {
       new Setting(containerEl)
-        .setName('Resolve external local images (Desktop only)')
-        .setDesc('Lazily load absolute OS image paths located outside the vault via read-only Blob URLs (max 15 MB).')
+        .setName('Resolve external local images (desktop only)')
+        .setDesc(
+          'Opt in to lazily load absolute OS image paths outside the vault via read-only Blob URLs (max 15 MB).',
+        )
         .addToggle((toggle) =>
           toggle
             .setValue(this.plugin.settings.resolveExternalLocalImages)

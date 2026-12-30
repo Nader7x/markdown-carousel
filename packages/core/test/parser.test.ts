@@ -99,7 +99,9 @@ describe('detectSingleImage', () => {
       target: 'C:/Users/example/01.png',
     });
 
-    expect(detectSingleImage('![04 — البحث /ar/search?q=هودي](<./my shots/04 ar.png> "Title")')).toEqual({
+    expect(
+      detectSingleImage('![04 — البحث /ar/search?q=هودي](<./my shots/04 ar.png> "Title")'),
+    ).toEqual({
       kind: 'markdown',
       alt: '04 — البحث /ar/search?q=هودي',
       target: './my shots/04 ar.png',

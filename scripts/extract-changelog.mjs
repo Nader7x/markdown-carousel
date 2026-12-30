@@ -19,7 +19,9 @@ function extractSection(markdown, version) {
 
   const afterHeading = normalized.slice(match.index + match[0].length);
   const nextSectionMatch = /^## \[(?<prev>[^\]]+)\]/m.exec(afterHeading);
-  const body = (nextSectionMatch ? afterHeading.slice(0, nextSectionMatch.index) : afterHeading).trim();
+  const body = (
+    nextSectionMatch ? afterHeading.slice(0, nextSectionMatch.index) : afterHeading
+  ).trim();
   const prevVersion = nextSectionMatch?.groups?.prev;
 
   if (!body) {

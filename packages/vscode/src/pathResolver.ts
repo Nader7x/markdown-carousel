@@ -107,10 +107,7 @@ function isPathInsideRoot(candidate: string, root: string, isWin: boolean): bool
  * Resolves a Markdown image target inside a carousel slide according to workspace trust
  * and path location.
  */
-export function resolveImageTarget(
-  rawTarget: string,
-  ctx: ResolveContext,
-): ImageResolutionResult {
+export function resolveImageTarget(rawTarget: string, ctx: ResolveContext): ImageResolutionResult {
   const kind = classifyPath(rawTarget);
   if (kind === 'remote' || kind === 'relative' || kind === 'wikilink') {
     return { src: rawTarget };
@@ -181,10 +178,7 @@ export function resolveImageTarget(
  * Resolves a video slide target (`.mp4`, `.webm`, `.mov`) safely without base64-inlining
  * large videos or reading external files in untrusted workspaces.
  */
-export function resolveVideoTarget(
-  rawTarget: string,
-  ctx: ResolveContext,
-): ImageResolutionResult {
+export function resolveVideoTarget(rawTarget: string, ctx: ResolveContext): ImageResolutionResult {
   const kind = classifyPath(rawTarget);
   if (kind === 'remote' || kind === 'relative' || kind === 'wikilink') {
     return { src: rawTarget };

@@ -28,7 +28,25 @@ export function filenameToCaption(filename: string): string {
     return base;
   }
 
-  const ACRONYMS = new Set(['en', 'ar', 'rtl', 'ltr', 'ui', 'ux', 'api', 'id', 'pdp', 'plp', 'ios', 'sso', 'kpi', 'qa', 'v2', 'v3', 'hdr']);
+  const ACRONYMS = new Set([
+    'en',
+    'ar',
+    'rtl',
+    'ltr',
+    'ui',
+    'ux',
+    'api',
+    'id',
+    'pdp',
+    'plp',
+    'ios',
+    'sso',
+    'kpi',
+    'qa',
+    'v2',
+    'v3',
+    'hdr',
+  ]);
   const formatWords = (segment: string): string =>
     segment
       .split(/[-_\s]+/)
@@ -82,9 +100,7 @@ export function buildCarouselMarkdownFromFiles(
     return '';
   }
 
-  const info = options?.infoFlags?.trim()
-    ? `carousel ${options.infoFlags.trim()}`
-    : 'carousel';
+  const info = options?.infoFlags?.trim() ? `carousel ${options.infoFlags.trim()}` : 'carousel';
 
   const slides = allowed.map((item) => {
     const caption = filenameToCaption(item.name);

@@ -91,7 +91,8 @@ const CAROUSEL_FLAG_DOCS: FlagDoc[] = [
     label: 'autoplay=',
     insertText: 'autoplay=4s',
     detail: 'Auto-advance slides',
-    documentation: 'Advance every 1–60 seconds (e.g. `autoplay=4s`). Pauses on hover, focus, hidden tab, or reduced motion.',
+    documentation:
+      'Advance every 1–60 seconds (e.g. `autoplay=4s`). Pauses on hover, focus, hidden tab, or reduced motion.',
   },
 ];
 
@@ -122,7 +123,9 @@ export function createCarouselCompletionProvider(): vscode.CompletionItemProvide
         return CAROUSEL_THEMES.map((theme) => {
           const item = new vscode.CompletionItem(theme, vscode.CompletionItemKind.Value);
           item.detail = `Carousel theme: ${theme}`;
-          item.documentation = new vscode.MarkdownString(`Apply the \`${theme}\` preview pane theme to this carousel block.`);
+          item.documentation = new vscode.MarkdownString(
+            `Apply the \`${theme}\` preview pane theme to this carousel block.`,
+          );
           return item;
         });
       }
@@ -167,7 +170,9 @@ export function createCarouselHoverProvider(): vscode.HoverProvider {
       );
       if (flag) {
         return new vscode.Hover(
-          new vscode.MarkdownString(`**\`${flag.label}\`** — ${flag.detail}\n\n${flag.documentation}`),
+          new vscode.MarkdownString(
+            `**\`${flag.label}\`** — ${flag.detail}\n\n${flag.documentation}`,
+          ),
           wordRange,
         );
       }

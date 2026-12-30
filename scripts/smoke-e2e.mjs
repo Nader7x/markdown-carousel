@@ -143,7 +143,10 @@ function buildHtmlDocument(bodyHtml, css, js, hostTheme) {
 }
 
 async function runPlaywrightSmoke(sampleHtml, stressHtml) {
-  const previewCss = fs.readFileSync(path.join(rootDir, 'packages/vscode/dist/preview.css'), 'utf8');
+  const previewCss = fs.readFileSync(
+    path.join(rootDir, 'packages/vscode/dist/preview.css'),
+    'utf8',
+  );
   const previewJs = fs.readFileSync(path.join(rootDir, 'packages/vscode/dist/preview.js'), 'utf8');
 
   const executablePath = findSystemChrome();
@@ -154,11 +157,46 @@ async function runPlaywrightSmoke(sampleHtml, stressHtml) {
   });
 
   const scenarios = [
-    { name: 'desktop-dark-sample', html: sampleHtml, theme: 'dark', width: 1200, height: 750, allowFakePaths: false },
-    { name: 'desktop-light-stress', html: stressHtml, theme: 'light', width: 1200, height: 750, allowFakePaths: true },
-    { name: 'split-pane-420', html: sampleHtml, theme: 'dark', width: 420, height: 700, allowFakePaths: false },
-    { name: 'mobile-390-stress', html: stressHtml, theme: 'dark', width: 390, height: 844, allowFakePaths: true },
-    { name: 'mobile-360-stress', html: stressHtml, theme: 'dark', width: 360, height: 800, allowFakePaths: true },
+    {
+      name: 'desktop-dark-sample',
+      html: sampleHtml,
+      theme: 'dark',
+      width: 1200,
+      height: 750,
+      allowFakePaths: false,
+    },
+    {
+      name: 'desktop-light-stress',
+      html: stressHtml,
+      theme: 'light',
+      width: 1200,
+      height: 750,
+      allowFakePaths: true,
+    },
+    {
+      name: 'split-pane-420',
+      html: sampleHtml,
+      theme: 'dark',
+      width: 420,
+      height: 700,
+      allowFakePaths: false,
+    },
+    {
+      name: 'mobile-390-stress',
+      html: stressHtml,
+      theme: 'dark',
+      width: 390,
+      height: 844,
+      allowFakePaths: true,
+    },
+    {
+      name: 'mobile-360-stress',
+      html: stressHtml,
+      theme: 'dark',
+      width: 360,
+      height: 800,
+      allowFakePaths: true,
+    },
   ];
 
   try {
@@ -195,7 +233,8 @@ async function runPlaywrightSmoke(sampleHtml, stressHtml) {
           }
         }
         return {
-          docOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 2,
+          docOverflow:
+            document.documentElement.scrollWidth > document.documentElement.clientWidth + 2,
           badCarousels: bad,
           count: carousels.length,
         };

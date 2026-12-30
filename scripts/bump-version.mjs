@@ -72,7 +72,9 @@ function checkParity() {
 
 function bumpVersion(nextVersion) {
   if (!SEMVER_RE.test(nextVersion)) {
-    console.error(`Invalid version "${nextVersion}". Expected strict semver X.Y.Z (no leading "v").`);
+    console.error(
+      `Invalid version "${nextVersion}". Expected strict semver X.Y.Z (no leading "v").`,
+    );
     process.exit(1);
   }
 

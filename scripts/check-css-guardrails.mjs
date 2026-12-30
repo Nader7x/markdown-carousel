@@ -12,16 +12,18 @@ const CSS_FILES = [
   'packages/obsidian/styles.css',
 ];
 
-const ALLOWED_ROOT_PREFIXES = [
-  '.mdc-carousel',
-  '.mdc-lightbox',
-  '.mdc-settings-preview-',
-];
+const ALLOWED_ROOT_PREFIXES = ['.mdc-carousel', '.mdc-lightbox', '.mdc-settings-preview-'];
 
 const FORBIDDEN_PATTERNS = [
   { name: '!important', regex: /!important\b/i },
-  { name: 'ui-monospace (Obsidian 1.4.5 extended-system-fonts warning)', regex: /\bui-monospace\b/i },
-  { name: 'break-inside (Obsidian 1.4.5 multicolumn warning)', regex: /(^|[;\s{])break-inside\s*:/i },
+  {
+    name: 'ui-monospace (Obsidian 1.4.5 extended-system-fonts warning)',
+    regex: /\bui-monospace\b/i,
+  },
+  {
+    name: 'break-inside (Obsidian 1.4.5 multicolumn warning)',
+    regex: /(^|[;\s{])break-inside\s*:/i,
+  },
 ];
 
 function stripComments(css) {

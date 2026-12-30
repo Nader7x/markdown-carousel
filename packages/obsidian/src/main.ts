@@ -9,21 +9,29 @@ import {
 import {
   type BoundedSlideStateStore,
   type CarouselTheme,
+  type StorageLike,
   buildCarouselMarkdownFromFiles,
   clearPersistedSlideState,
   loadPersistedSlideState,
   savePersistedSlideState,
 } from '@markdown-carousel/core';
 import { CarouselRenderChild } from './CarouselView.js';
-import {
-  CarouselSettingTab,
-  DEFAULT_SETTINGS,
-  type MarkdownCarouselSettings,
-} from './settings.js';
+import { CarouselSettingTab, DEFAULT_SETTINGS, type MarkdownCarouselSettings } from './settings.js';
 
-function getSafeLocalStorage(): Storage | null {
+function createVaultStorage(app: App): StorageLike | null {
   try {
-    return window.localStorage;
+    return {
+      getItem(key: string): string | null {
+        const val = app.loadLocalStorage(key);
+        return typeof val === 'string' ? val : null;
+      },
+      setItem(key: string, value: string): void {
+        app.saveLocalStorage(key, value);
+      },
+      removeItem(key: string): void {
+        app.saveLocalStorage(key, null);
+      },
+    };
   } catch {
     return null;
   }
@@ -60,7 +68,7 @@ export default class MarkdownCarouselPlugin extends Plugin {
   override async onload(): Promise<void> {
     await this.loadSettings();
     this.persistedStore = this.settings.rememberSlidePosition
-      ? loadPersistedSlideState(getSafeLocalStorage())
+      ? loadPersistedSlideState(createVaultStorage(this.app))
       : loadPersistedSlideState(null);
 
     this.addSettingTab(new CarouselSettingTab(this.app, this));
@@ -69,7 +77,7 @@ export default class MarkdownCarouselPlugin extends Plugin {
     this.addCommand({
       id: 'insert-carousel-from-folder',
       name: 'Insert carousel from vault folder',
-      editorCallback: (editor) => {
+      editorCallback: (editor, ctx) => {
         const folders = this.app.vault
           .getAllLoadedFiles()
           .filter((file): file is TFolder => file instanceof TFolder);
@@ -77,17 +85,17 @@ export default class MarkdownCarouselPlugin extends Plugin {
           const files = folder.children.filter(
             (child): child is TFile => 'extension' in child && typeof child.extension === 'string',
           );
-          const useMarkdownLinks = Boolean(
-            (this.app.vault as { getConfig?: (k: string) => unknown }).getConfig?.(
-              'useMarkdownLinks',
-            ),
-          );
+          const sourcePath = ctx.file?.path ?? '';
+          const firstFile = files[0];
+          const useWikilinks = firstFile
+            ? this.app.fileManager.generateMarkdownLink(firstFile, sourcePath).startsWith('[[')
+            : true;
           const items = files.map((file) => ({
             name: file.name,
             target: file.path,
           }));
           const markdown = buildCarouselMarkdownFromFiles(items, {
-            useWikilinks: !useMarkdownLinks,
+            useWikilinks,
           });
           if (markdown) {
             editor.replaceSelection(`${markdown}\n`);
@@ -120,7 +128,7 @@ export default class MarkdownCarouselPlugin extends Plugin {
         this.persistedStore,
         () => {
           if (this.settings.rememberSlidePosition) {
-            savePersistedSlideState(getSafeLocalStorage(), this.persistedStore);
+            savePersistedSlideState(createVaultStorage(this.app), this.persistedStore);
           }
         },
       );
@@ -143,23 +151,25 @@ export default class MarkdownCarouselPlugin extends Plugin {
 
   clearPersistedState(): void {
     this.persistedStore.clear();
-    clearPersistedSlideState(getSafeLocalStorage());
+    clearPersistedSlideState(createVaultStorage(this.app));
   }
 
   /**
    * Immediately updates the theme of every mounted carousel across all open notes
-   * without requiring the user to reopen or reload the note.
+   * (including popout windows) without requiring the user to reopen or reload the note.
    */
   applyThemeToOpenCarousels(theme: CarouselTheme): void {
-    document.querySelectorAll<HTMLElement>('[data-mdc-carousel]').forEach((el) => {
-      if (el.getAttribute('data-mdc-theme-override') === 'true') {
-        return;
-      }
-      if (theme === 'auto') {
-        el.removeAttribute('data-mdc-theme');
-      } else {
-        el.setAttribute('data-mdc-theme', theme);
-      }
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      leaf.view.containerEl.querySelectorAll<HTMLElement>('[data-mdc-carousel]').forEach((el) => {
+        if (el.getAttribute('data-mdc-theme-override') === 'true') {
+          return;
+        }
+        if (theme === 'auto') {
+          el.removeAttribute('data-mdc-theme');
+        } else {
+          el.setAttribute('data-mdc-theme', theme);
+        }
+      });
     });
   }
 }

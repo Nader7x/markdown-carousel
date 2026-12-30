@@ -78,7 +78,10 @@ export async function readExternalFile(
   maxBytes = MAX_EXTERNAL_IMAGE_BYTES,
 ): Promise<Uint8Array> {
   if (!Platform.isDesktopApp) {
-    throw new ExternalFileError('unsupported', 'External local files are only supported on desktop.');
+    throw new ExternalFileError(
+      'unsupported',
+      'External local files are only supported on desktop.',
+    );
   }
   const win = window as unknown as {
     require?: (id: string) => { promises?: DesktopFsPromises };
@@ -455,7 +458,9 @@ export class CarouselRenderChild extends MarkdownRenderChild {
             if (this.disposed) {
               return;
             }
-            const url = URL.createObjectURL(new Blob([buf as BlobPart], { type: resolved.mimeType }));
+            const url = URL.createObjectURL(
+              new Blob([buf as BlobPart], { type: resolved.mimeType }),
+            );
             this.blobUrls.push(url);
             img.src = url;
           })
@@ -467,7 +472,8 @@ export class CarouselRenderChild extends MarkdownRenderChild {
       } else {
         const rel = resolved.vaultRelativePath ?? target;
         const adapter = this.app.vault.adapter as { getResourcePath?: (p: string) => string };
-        img.src = typeof adapter.getResourcePath === 'function' ? adapter.getResourcePath(rel) : rel;
+        img.src =
+          typeof adapter.getResourcePath === 'function' ? adapter.getResourcePath(rel) : rel;
       }
     };
 

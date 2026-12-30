@@ -1,14 +1,10 @@
 import { isClosingFence, matchOpeningFence } from './parser.js';
 
 export type PathKind =
-  | 'remote'
-  | 'wikilink'
-  | 'relative'
-  | 'file-uri'
-  | 'windows-absolute'
-  | 'posix-absolute';
+  'remote' | 'wikilink' | 'relative' | 'file-uri' | 'windows-absolute' | 'posix-absolute';
 
-const REMOTE_SCHEME_RE = /^(?:https?|data|blob|vscode-resource|vscode-webview-resource|app|capacitor):/i;
+const REMOTE_SCHEME_RE =
+  /^(?:https?|data|blob|vscode-resource|vscode-webview-resource|app|capacitor):/i;
 const WINDOWS_DRIVE_RE = /^[A-Za-z]:[\\/]/;
 const WINDOWS_UNC_RE = /^\\\\[^\\]+\\/;
 
@@ -339,7 +335,8 @@ function rewriteImagesInLine(
         /\s/.test(replacement) && !replacement.startsWith('<') && !replacement.startsWith('data:')
           ? `<${replacement}>`
           : replacement;
-      const titleSuffix = title !== undefined ? `${titleWs || ' '}${titleQuote}${title}${titleQuote}` : '';
+      const titleSuffix =
+        title !== undefined ? `${titleWs || ' '}${titleQuote}${title}${titleQuote}` : '';
       result += `![${alt}](${formattedTarget}${titleSuffix})`;
     }
 

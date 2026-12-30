@@ -24,7 +24,7 @@ describe('per-slide metadata directives & info overrides (#23)', () => {
       title: 'Checkout Quote (Cairo)',
       caption: 'Custom note',
     });
-    expect(parseSlideDirective("title='البحث المتقدم' caption=\"Say \\\"hi\\\"\"")).toEqual({
+    expect(parseSlideDirective('title=\'البحث المتقدم\' caption="Say \\"hi\\""')).toEqual({
       title: 'البحث المتقدم',
       caption: 'Say "hi"',
     });

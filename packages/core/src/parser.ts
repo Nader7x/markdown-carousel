@@ -170,9 +170,19 @@ export function parseCarouselInfo(info?: string): CarouselInfoFlags {
       flags.loop = true;
     } else if (lower === 'noloop' || lower === 'loop=false' || lower === 'loop=off') {
       flags.loop = false;
-    } else if (lower === 'caption=off' || lower === 'caption=false' || lower === 'captions=off' || lower === 'captions=false') {
+    } else if (
+      lower === 'caption=off' ||
+      lower === 'caption=false' ||
+      lower === 'captions=off' ||
+      lower === 'captions=false'
+    ) {
       flags.showCaptions = false;
-    } else if (lower === 'caption=on' || lower === 'caption=true' || lower === 'captions=on' || lower === 'captions=true') {
+    } else if (
+      lower === 'caption=on' ||
+      lower === 'caption=true' ||
+      lower === 'captions=on' ||
+      lower === 'captions=true'
+    ) {
       flags.showCaptions = true;
     } else if (lower.startsWith('start=')) {
       const parsed = Number.parseInt(lower.slice('start='.length), 10);
@@ -191,7 +201,11 @@ export function parseCarouselInfo(info?: string): CarouselInfoFlags {
       }
     } else if (lower === 'filmstrip' || lower === 'filmstrip=on' || lower === 'filmstrip=true') {
       flags.showFilmstrip = true;
-    } else if (lower === 'filmstrip=off' || lower === 'filmstrip=false' || lower === 'nofilmstrip') {
+    } else if (
+      lower === 'filmstrip=off' ||
+      lower === 'filmstrip=false' ||
+      lower === 'nofilmstrip'
+    ) {
       flags.showFilmstrip = false;
     } else if (lower === 'compare' || lower === 'compare=on' || lower === 'compare=true') {
       flags.compare = true;
@@ -377,7 +391,10 @@ function parseSingleMarkdownImage(trimmed: string): SingleImageInfo | null {
     return null;
   }
 
-  const alt = trimmed.slice(2, i).replace(/\\([\\[\]])/g, '$1').trim();
+  const alt = trimmed
+    .slice(2, i)
+    .replace(/\\([\\[\]])/g, '$1')
+    .trim();
   let pos = i + 2;
 
   // Skip leading whitespace inside (...)

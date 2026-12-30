@@ -92,7 +92,8 @@ function getCarouselMeta(root: HTMLElement) {
   const rememberPosition = root.getAttribute('data-mdc-remember') !== 'false';
   const layout = root.getAttribute('data-mdc-layout');
   const maxDots = Number.parseInt(root.getAttribute('data-mdc-max-dots') ?? '16', 10) || 16;
-  const fallbackStart = Number.parseInt(root.getAttribute('data-mdc-initial-index') ?? '0', 10) || 0;
+  const fallbackStart =
+    Number.parseInt(root.getAttribute('data-mdc-initial-index') ?? '0', 10) || 0;
   const pageSize = getEffectivePageSize(root, layout);
 
   let saved: number | undefined;
@@ -200,9 +201,7 @@ function applyCarouselSlide(root: HTMLElement, newIndex: number): void {
     nextBtn.disabled = meta.total <= 1 || (!meta.loop && atEnd);
   }
   if (captionEl && meta.showCaptions) {
-    captionEl.textContent = is2Up
-      ? ''
-      : (activeSlide?.getAttribute('data-mdc-caption') ?? '');
+    captionEl.textContent = is2Up ? '' : (activeSlide?.getAttribute('data-mdc-caption') ?? '');
   }
   if (counterEl && meta.showCounter) {
     counterEl.textContent = formatSlideCounter(activeIndex, meta.total, meta.pageSize);
@@ -251,7 +250,9 @@ function stepSlide(root: HTMLElement, dir: 1 | -1): void {
   }
   applyCarouselSlide(
     root,
-    dir === 1 ? nextIndex(m.activeIndex, m.total, m.loop) : prevIndex(m.activeIndex, m.total, m.loop),
+    dir === 1
+      ? nextIndex(m.activeIndex, m.total, m.loop)
+      : prevIndex(m.activeIndex, m.total, m.loop),
   );
 }
 

@@ -1,12 +1,7 @@
 import { clampIndex, getDotWindow, nextIndex, prevIndex } from '../state.js';
 
 export type UnresolvedReason =
-  | 'missing'
-  | 'untrusted'
-  | 'disabled'
-  | 'too-large'
-  | 'unsupported'
-  | 'mobile-external';
+  'missing' | 'untrusted' | 'disabled' | 'too-large' | 'unsupported' | 'mobile-external';
 
 export interface UnresolvedMeta {
   title: string;
@@ -470,7 +465,8 @@ export function openCarouselLightbox(options: LightboxOptions): LightboxHandle |
 
   const create = options.createEl ?? defaultCreateElement;
   const total = slides.length;
-  const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const previousFocus =
+    document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
   let current = clampIndex(options.startIndex, total);
   let zoomScale = 1;
@@ -1066,7 +1062,11 @@ export function attachAutoplayController(
     toggleBtn.textContent = playing ? '⏸' : '▶';
     toggleBtn.setAttribute('aria-label', playing ? 'Pause autoplay' : 'Start autoplay');
     toggleBtn.setAttribute('aria-pressed', playing ? 'true' : 'false');
-    toggleBtn.title = playing ? 'Pause autoplay' : reducedMotion ? 'Autoplay paused (reduced motion)' : 'Start autoplay';
+    toggleBtn.title = playing
+      ? 'Pause autoplay'
+      : reducedMotion
+        ? 'Autoplay paused (reduced motion)'
+        : 'Start autoplay';
   };
 
   const stopTimer = (): void => {
