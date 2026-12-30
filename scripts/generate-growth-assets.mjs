@@ -72,62 +72,140 @@ function framesToMp4(frameDir, outMp4, fps = 10) {
 async function generateSocialBanner(browser) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 640 } });
   const logoData = `data:image/svg+xml;base64,${fs.readFileSync(path.join(rootDir, 'assets/logo.svg')).toString('base64')}`;
-  const s1Data = `data:image/svg+xml;base64,${fs.readFileSync(path.join(rootDir, 'fixtures/assets/slide-1.svg')).toString('base64')}`;
-  const s2Data = `data:image/svg+xml;base64,${fs.readFileSync(path.join(rootDir, 'fixtures/assets/slide-2.svg')).toString('base64')}`;
+  const photoFront = `data:image/webp;base64,${fs.readFileSync(path.join(rootDir, 'docs/assets/photos/img/m44931831-1200.webp')).toString('base64')}`;
+  const photoBack = `data:image/webp;base64,${fs.readFileSync(path.join(rootDir, 'docs/assets/photos/img/m113462760-1200.webp')).toString('base64')}`;
 
-  await page.setContent(`<!doctype html>
-<html><head><meta charset="utf-8" /><style>
+  await page.setContent(
+    `<!doctype html>
+<html><head><meta charset="utf-8" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;600;700&family=Red+Hat+Text:wght@400;500&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet" />
+<style>
   * { box-sizing: border-box; }
   html, body {
     margin: 0; width: 1280px; height: 640px; overflow: hidden;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
-    color: #f8fafc;
+    font-family: "Red Hat Text", system-ui, sans-serif;
+    color: #111111;
     background:
-      radial-gradient(circle at 18% 22%, rgba(56, 189, 248, 0.34), transparent 44%),
-      radial-gradient(circle at 82% 76%, rgba(129, 140, 248, 0.34), transparent 46%),
-      linear-gradient(135deg, #0b1120 0%, #0f172a 55%, #1e1b4b 100%);
+      radial-gradient(circle at 86% 16%, rgba(26, 75, 224, 0.14), transparent 42%),
+      radial-gradient(circle at 72% 88%, rgba(56, 130, 246, 0.1), transparent 45%),
+      #ffffff;
     display: flex; align-items: center; justify-content: space-between; padding: 64px 72px;
   }
-  .left { max-width: 560px; }
-  .brand { display: flex; align-items: center; gap: 18px; margin-bottom: 24px; }
-  .brand img { width: 72px; height: 72px; border-radius: 16px; }
-  .tag { font-size: 15px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #7dd3fc; }
-  h1 { margin: 0 0 18px; font-size: 56px; line-height: 1.05; letter-spacing: -0.03em; }
-  p { margin: 0 0 28px; font-size: 22px; line-height: 1.45; color: #cbd5e1; }
-  .pills { display: flex; flex-wrap: wrap; gap: 10px; }
-  .pill { padding: 8px 16px; border-radius: 999px; font-size: 15px; font-weight: 500;
-    background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.22); color: #e2e8f0; }
-  .right { position: relative; width: 510px; height: 390px; }
-  .card { position: absolute; border-radius: 16px; overflow: hidden;
-    border: 1px solid rgba(255,255,255,0.28); background: rgba(15,23,42,0.7);
-    box-shadow: 0 22px 60px rgba(0,0,0,0.5); }
-  .card-back { width: 360px; top: 0; right: 0; opacity: 0.72; transform: rotate(3deg); }
-  .card-front { width: 410px; bottom: 0; left: 0; transform: rotate(-1.5deg); }
-  .card img { display: block; width: 100%; height: auto; }
-  .dots { display: flex; justify-content: center; gap: 8px; padding: 12px;
-    background: rgba(255,255,255,0.1); border-bottom: 1px solid rgba(255,255,255,0.16); }
-  .dot { width: 8px; height: 8px; border-radius: 999px; background: rgba(255,255,255,0.35); }
-  .dot.active { width: 28px; background: linear-gradient(90deg,#38bdf8,#818cf8); }
+  .left { max-width: 530px; }
+  .brand { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; }
+  .brand img { width: 56px; height: 56px; border-radius: 11px; flex: none; }
+  .kicker {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 13px; font-weight: 500; color: #52525b;
+    padding: 6px 12px; border: 1px solid #e4e4e7; border-radius: 4px; background: #f4f4f5;
+  }
+  .kicker-dot { width: 7px; height: 7px; border-radius: 999px; background: #1a4be0; }
+  h1 {
+    margin: 0 0 18px;
+    font-family: "Red Hat Display", system-ui, sans-serif;
+    font-weight: 600;
+    font-size: 58px; line-height: 1.03; letter-spacing: -0.03em;
+    color: #111111;
+  }
+  p {
+    margin: 0 0 30px;
+    font-size: 21px; line-height: 1.48; color: #52525b;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; }
+  .chip {
+    padding: 8px 14px; border-radius: 4px;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 13.5px; font-weight: 500;
+    background: #f4f4f5; border: 1px solid #d4d4d8; color: #111111;
+  }
+  .chip--accent {
+    background: #1a4be0; border-color: #1a4be0; color: #ffffff;
+  }
+  .right { position: relative; width: 560px; height: 420px; }
+  .frame-back {
+    position: absolute; top: 0; right: 0; width: 390px; height: 260px;
+    border-radius: 8px; overflow: hidden;
+    border: 1px solid rgba(17, 17, 17, 0.14);
+    background: #14161a;
+    box-shadow: 0 20px 50px rgba(17, 17, 17, 0.12);
+    opacity: 0.92;
+  }
+  .frame-back img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .carousel-card {
+    position: absolute; bottom: 0; left: 0; width: 470px;
+    border-radius: 10px; overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: #14161a;
+    box-shadow: 0 30px 70px rgba(17, 17, 17, 0.28);
+    display: flex; flex-direction: column;
+  }
+  .c-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 14px;
+    background: #14171d;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .c-btn {
+    padding: 5px 12px; border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    background: #1d2129; color: #f4f4f5;
+    font-size: 12.5px; font-weight: 500;
+  }
+  .c-dots { display: flex; align-items: center; gap: 7px; }
+  .c-dot { width: 7px; height: 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.3); }
+  .c-dot.active { width: 22px; background: #1a4be0; }
+  .c-img { display: block; width: 100%; height: 270px; object-fit: cover; }
+  .c-foot {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 14px;
+    background: #14171d;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    color: #e4e4e7; font-size: 12.5px;
+    font-family: "IBM Plex Mono", monospace;
+  }
+  .c-icons { display: flex; align-items: center; gap: 8px; }
+  .c-icon {
+    width: 24px; height: 24px; border-radius: 4px;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: #1d2129; border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #f4f4f5; font-size: 12px;
+  }
 </style></head><body>
   <div class="left">
-    <div class="brand"><img src="${logoData}" /><span class="tag">VS Code · Open VSX · Obsidian</span></div>
+    <div class="brand">
+      <img src="${logoData}" alt="Markdown Carousel logo" />
+      <span class="kicker"><span class="kicker-dot"></span>VS Code · Open VSX · Obsidian</span>
+    </div>
     <h1>Markdown Carousel</h1>
-    <p>Interactive image galleries, before/after split diffs, video slides &amp; zoomable lightbox — with zero preview interference.</p>
-    <div class="pills">
-      <span class="pill">12 Themes</span>
-      <span class="pill">Overview Grid</span>
-      <span class="pill">Compare Slider</span>
-      <span class="pill">Mobile Touch</span>
+    <p>Interactive carousels, before/after split diffs, and video decks inside your native Markdown preview.</p>
+    <div class="chips">
+      <span class="chip chip--accent">12 Themes</span>
+      <span class="chip">Split Compare</span>
+      <span class="chip">Zero Interference</span>
     </div>
   </div>
   <div class="right">
-    <div class="card card-back"><img src="${s2Data}" /></div>
-    <div class="card card-front">
-      <div class="dots"><span class="dot"></span><span class="dot active"></span><span class="dot"></span><span class="dot"></span></div>
-      <img src="${s1Data}" />
+    <div class="frame-back"><img src="${photoBack}" alt="" /></div>
+    <div class="carousel-card">
+      <div class="c-head">
+        <span class="c-btn">Previous</span>
+        <div class="c-dots"><span class="c-dot active"></span><span class="c-dot"></span><span class="c-dot"></span></div>
+        <span class="c-btn">Next</span>
+      </div>
+      <img class="c-img" src="${photoFront}" alt="" />
+      <div class="c-foot">
+        <span>theme=liquid-glass</span>
+        <div class="c-icons"><span>1 / 3</span><span class="c-icon">⊞</span><span class="c-icon">⤢</span></div>
+      </div>
     </div>
   </div>
-</body></html>`);
+</body></html>`,
+    { waitUntil: 'networkidle' },
+  );
+  await page.evaluate(() => document.fonts.ready);
   const out = path.join(assetsDir, 'social-preview.png');
   await page.screenshot({ path: out });
   console.log(`Generated social-preview.png (${Math.round(fs.statSync(out).size / 1024)} KB)`);
@@ -239,10 +317,13 @@ const browser = await chromium.launch({
   args: ['--no-sandbox', '--disable-setuid-sandbox'],
 });
 
+const socialOnly = process.argv.includes('--social-only');
 try {
   await generateSocialBanner(browser);
-  await generateHeroGif(browser);
-  await generateCompareGif(browser);
+  if (!socialOnly) {
+    await generateHeroGif(browser);
+    await generateCompareGif(browser);
+  }
 } finally {
   await browser.close();
 }
