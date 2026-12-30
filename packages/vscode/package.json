@@ -2,7 +2,7 @@
   "name": "@markdown-carousel/vscode",
   "displayName": "Markdown Carousel",
   "description": "Interactive image carousels, slideshows, before/after split comparisons, and video galleries natively in VS Code's built-in Markdown preview — zero interference, full Antigravity support.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publisher": "nader7x",
   "icon": "icon.png",
   "license": "MIT",

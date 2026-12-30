@@ -4,6 +4,13 @@ All notable changes to **Markdown Carousel** (VS Code + Obsidian) are documented
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (strict `X.Y.Z` tags without a leading `v`, as required by Obsidian & BRAT).
 
+## [0.3.1] - 2026-12-30
+
+### Fixed
+- Aligned Obsidian `minAppVersion` to `1.8.7` for vault-scoped `app.loadLocalStorage` / `app.saveLocalStorage`, switched folder insertion to `app.fileManager.generateMarkdownLink`, defaulted external local image loading in Obsidian to opt-in (`false`), and resolved TypeScript unsafe `any` warnings flagged by Obsidian's community plugin scanner.
+- Synced live theme updates across Obsidian popout windows via `app.workspace.iterateAllLeaves`.
+- Updated the brand logo mark (`assets/logo.svg`, `assets/logo.png`, `packages/vscode/icon.png`) and linked the official Obsidian Community Plugins listing on the docs site.
+
 ## [0.3.0] - 2026-12-30
 
 ### Added
