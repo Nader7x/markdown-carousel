@@ -1,0 +1,925 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Markdown Carousel — Interactive Playground & Docs (VS Code + Obsidian)</title>
+  <meta name="description" content="Interactive playground and syntax documentation for Markdown Carousel: 12 themes including Liquid Glass, Overview Grid (G), Pan & Zoom Lightbox, Before/After Compare slider, 2-Up layout, video slides, and per-slide directives." />
+  <link rel="icon" type="image/svg+xml" href="../assets/logo.svg" />
+  <link rel="stylesheet" href="../assets/carousel.css" />
+  <style>
+    :root {
+      --pg-bg: #0b1120;
+      --pg-surface: rgba(15, 23, 42, 0.74);
+      --pg-border: rgba(148, 163, 184, 0.22);
+      --pg-fg: #f1f5f9;
+      --pg-muted: #94a3b8;
+      --pg-accent: #38bdf8;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      color: var(--pg-fg);
+      background:
+        radial-gradient(circle at 12% 10%, rgba(56, 189, 248, 0.24), transparent 40%),
+        radial-gradient(circle at 88% 18%, rgba(129, 140, 248, 0.22), transparent 42%),
+        radial-gradient(circle at 50% 90%, rgba(45, 212, 191, 0.14), transparent 45%),
+        var(--pg-bg);
+    }
+
+    .pg-nav {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.65rem 1.25rem;
+      border-bottom: 1px solid var(--pg-border);
+      background: rgba(11, 17, 32, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .pg-nav-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      color: var(--pg-fg);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+
+    .pg-nav-brand img {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+    }
+
+    .pg-nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+
+    .pg-nav-link {
+      padding: 0.3rem 0.65rem;
+      border-radius: 999px;
+      color: var(--pg-muted);
+      text-decoration: none;
+      font-size: 0.8rem;
+      transition: color 140ms ease, background-color 140ms ease;
+    }
+
+    .pg-nav-link:hover {
+      color: var(--pg-fg);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .pg-wrap {
+      max-width: 1060px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+    }
+
+    .pg-hero {
+      text-align: center;
+      margin-bottom: 1.75rem;
+    }
+
+    .pg-logo {
+      width: 72px;
+      height: 72px;
+      margin-bottom: 0.75rem;
+      border-radius: 16px;
+      box-shadow: 0 10px 30px rgba(56, 189, 248, 0.22);
+    }
+
+    .pg-hero h1 {
+      margin: 0 0 0.5rem;
+      font-size: clamp(1.75rem, 4vw, 2.5rem);
+      letter-spacing: -0.025em;
+    }
+
+    .pg-hero p {
+      margin: 0 auto 1.3rem;
+      max-width: 680px;
+      color: var(--pg-muted);
+      font-size: 1.02rem;
+      line-height: 1.55;
+    }
+
+    .pg-ctas {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.6rem;
+    }
+
+    .pg-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.55rem 1rem;
+      border-radius: 8px;
+      border: 1px solid var(--pg-border);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--pg-fg);
+      text-decoration: none;
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+
+    .pg-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+
+    .pg-btn-primary {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+
+    .pg-btn-primary:hover { background: #0369a1; }
+
+    .pg-btn-sm {
+      padding: 0.32rem 0.68rem;
+      font-size: 0.78rem;
+      border-radius: 6px;
+    }
+
+    .pg-card {
+      margin: 1.65rem 0;
+      padding: 1.25rem;
+      border-radius: 14px;
+      border: 1px solid var(--pg-border);
+      background: var(--pg-surface);
+      scroll-margin-top: 64px;
+    }
+
+    .pg-card h2 {
+      margin: 0 0 0.3rem;
+      font-size: 1.15rem;
+    }
+
+    .pg-card-desc {
+      margin: 0 0 1rem;
+      color: var(--pg-muted);
+      font-size: 0.875rem;
+      line-height: 1.5;
+    }
+
+    .pg-chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-bottom: 1rem;
+    }
+
+    .pg-chip {
+      appearance: none;
+      border: 1px solid var(--pg-border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--pg-muted);
+      padding: 0.32rem 0.7rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 140ms ease;
+    }
+
+    .pg-chip-mono {
+      font-family: SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.74rem;
+    }
+
+    .pg-chip:hover {
+      color: var(--pg-fg);
+      border-color: rgba(255, 255, 255, 0.38);
+    }
+
+    .pg-chip[aria-pressed="true"] {
+      color: #0b1120;
+      background: var(--pg-accent);
+      border-color: var(--pg-accent);
+      font-weight: 600;
+    }
+
+    .pg-flag-detail {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.85rem 1rem;
+      border-radius: 10px;
+      border: 1px solid var(--pg-border);
+      background: rgba(2, 6, 23, 0.75);
+      margin-bottom: 1rem;
+    }
+
+    .pg-flag-detail-info {
+      flex: 1 1 260px;
+    }
+
+    .pg-flag-detail-title {
+      font-family: SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.86rem;
+      color: #7dd3fc;
+      margin-bottom: 0.25rem;
+      font-weight: 600;
+    }
+
+    .pg-flag-detail-desc {
+      font-size: 0.84rem;
+      color: #cbd5e1;
+      line-height: 1.45;
+    }
+
+    .pg-editor-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1rem;
+    }
+
+    @media (min-width: 820px) {
+      .pg-editor-grid {
+        grid-template-columns: 1fr 1.15fr;
+        align-items: start;
+      }
+    }
+
+    .pg-editor-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .pg-textarea {
+      width: 100%;
+      min-height: 260px;
+      padding: 0.85rem;
+      border-radius: 10px;
+      border: 1px solid var(--pg-border);
+      background: #020617;
+      color: #e2e8f0;
+      font-family: SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.8rem;
+      line-height: 1.5;
+      resize: vertical;
+    }
+
+    .pg-docs-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.9rem;
+    }
+
+    @media (min-width: 720px) {
+      .pg-docs-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .pg-doc-box {
+      padding: 0.9rem 1rem;
+      border-radius: 10px;
+      border: 1px solid var(--pg-border);
+      background: rgba(2, 6, 23, 0.55);
+    }
+
+    .pg-doc-box h3 {
+      margin: 0 0 0.5rem;
+      font-size: 0.92rem;
+      color: #e2e8f0;
+    }
+
+    .pg-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+
+    .pg-table th,
+    .pg-table td {
+      padding: 0.42rem 0.45rem;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .pg-table th {
+      color: var(--pg-muted);
+      font-weight: 600;
+    }
+
+    .pg-kbd {
+      display: inline-block;
+      padding: 0.12rem 0.4rem;
+      border-radius: 4px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      font-family: SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.72rem;
+    }
+
+    .pg-footer {
+      text-align: center;
+      margin-top: 2.5rem;
+      color: var(--pg-muted);
+      font-size: 0.85rem;
+    }
+
+    .pg-footer a {
+      color: var(--pg-accent);
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <nav class="pg-nav" aria-label="Primary">
+    <a class="pg-nav-brand" href="#top">
+      <img src="../assets/logo.svg" alt="" />
+      <span>Markdown Carousel</span>
+    </a>
+    <div class="pg-nav-links">
+      <a class="pg-nav-link" href="#playground">Playground</a>
+      <a class="pg-nav-link" href="#compare">Compare</a>
+      <a class="pg-nav-link" href="#two-up">2-Up</a>
+      <a class="pg-nav-link" href="#docs">Syntax Docs</a>
+      <a class="pg-nav-link" href="#sandbox">Sandbox</a>
+      <a class="pg-nav-link" href="../llms.txt">llms.txt</a>
+    </div>
+  </nav>
+
+  <main id="top" class="pg-wrap">
+    <header class="pg-hero">
+      <img class="pg-logo" src="../assets/logo.svg" alt="Markdown Carousel logo" />
+      <h1>Markdown Carousel</h1>
+      <p>
+        Interactive image carousels, before/after split comparisons, video walkthroughs, and zoomable galleries natively inside <strong>VS Code</strong> and <strong>Obsidian</strong> — with <strong>zero interference</strong> to your preview, themes, or plugins.
+      </p>
+      <div class="pg-ctas">
+        <a class="pg-btn pg-btn-primary" href="https://marketplace.visualstudio.com/items?itemName=nader7x.markdown-carousel">Install on VS Code</a>
+        <a class="pg-btn" href="https://open-vsx.org/extension/nader7x/markdown-carousel">Open VSX (Cursor / Windsurf)</a>
+        <a class="pg-btn" href="https://github.com/Nader7x/markdown-carousel/releases/latest">Obsidian / BRAT Release</a>
+        <a class="pg-btn" href="https://github.com/Nader7x/markdown-carousel">GitHub ★</a>
+      </div>
+    </header>
+
+    <section id="playground" class="pg-card">
+      <h2>1. Interactive Gallery + 12 Live Themes</h2>
+      <p class="pg-card-desc">
+        Pick a theme below, hover or click the dots, press <span class="pg-kbd">G</span> for the Overview Grid, click <span class="pg-kbd">⤢</span> for the Pan &amp; Zoom Lightbox, or swipe horizontally on mobile.
+      </p>
+      <div class="pg-chip-row" id="pg-theme-bar" role="group" aria-label="Preview themes"></div>
+
+      <section
+        id="pg-hero-carousel"
+        class="mdc-carousel"
+        role="region"
+        aria-roledescription="carousel"
+        aria-label="Hero demo carousel"
+        tabindex="0"
+        data-mdc-carousel
+        data-mdc-id="pg-hero"
+        data-mdc-slide-count="3"
+        data-mdc-initial-index="0"
+        data-mdc-loop="true"
+        data-mdc-show-captions="true"
+        data-mdc-show-counter="true"
+        data-mdc-enable-lightbox="true"
+        data-mdc-max-dots="16"
+        data-mdc-remember="false"
+        data-mdc-theme="liquid-glass"
+        style="--mdc-max-height: 440px"
+      >
+        <div class="mdc-header">
+          <button type="button" class="mdc-nav-btn" data-mdc-prev aria-label="Previous slide">Previous</button>
+          <div class="mdc-dots" data-mdc-dots role="tablist" aria-label="Slide pagination"></div>
+          <button type="button" class="mdc-nav-btn" data-mdc-next aria-label="Next slide">Next</button>
+        </div>
+        <div class="mdc-viewport">
+          <div class="mdc-slide mdc-slide-image" role="group" aria-roledescription="slide" data-mdc-slide="0" data-active="true" data-mdc-caption="01 — Desktop Landscape Capture (EN LTR)">
+            <p><img src="../assets/slide-1.svg" alt="01 — Desktop Landscape Capture (EN LTR)" /></p>
+          </div>
+          <div class="mdc-slide mdc-slide-image" role="group" aria-roledescription="slide" data-mdc-slide="1" data-active="false" data-mdc-caption="02 — البحث المتقدم /ar/search?q=هودي (AR RTL)" hidden>
+            <p><img src="../assets/slide-2.svg" alt="02 — البحث المتقدم /ar/search?q=هودي (AR RTL)" loading="lazy" /></p>
+          </div>
+          <div class="mdc-slide mdc-slide-image" role="group" aria-roledescription="slide" data-mdc-slide="2" data-active="false" data-mdc-caption="03 — Mobile Portrait Capture (390×844)" hidden>
+            <p><img src="../assets/slide-3.svg" alt="03 — Mobile Portrait Capture (390×844)" loading="lazy" /></p>
+          </div>
+        </div>
+        <div class="mdc-overview-grid" data-mdc-grid hidden></div>
+        <div class="mdc-filmstrip" data-mdc-filmstrip hidden></div>
+        <div class="mdc-footer">
+          <span class="mdc-caption" data-mdc-caption-display dir="auto">01 — Desktop Landscape Capture (EN LTR)</span>
+          <div class="mdc-meta">
+            <span class="mdc-counter" data-mdc-counter>1 / 3</span>
+            <button type="button" class="mdc-expand-btn" data-mdc-grid-toggle aria-label="Toggle overview grid (G)" title="Overview grid (G)">⊞</button>
+            <button type="button" class="mdc-expand-btn" data-mdc-expand aria-label="Open slide image in lightbox" title="Expand image">⤢</button>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <section id="compare" class="pg-card">
+      <h2>2. Before / After Split Compare (<code>compare</code>)</h2>
+      <p class="pg-card-desc">Drag the split handle or focus it and use <span class="pg-kbd">←</span> / <span class="pg-kbd">→</span> (hold <span class="pg-kbd">Shift</span> for 10% steps) to audit visual diffs.</p>
+      <section
+        class="mdc-carousel"
+        role="region"
+        aria-roledescription="carousel"
+        aria-label="Before and after comparison"
+        tabindex="0"
+        data-mdc-carousel
+        data-mdc-id="pg-compare"
+        data-mdc-compare="true"
+        data-mdc-slide-count="2"
+        data-mdc-theme="midnight"
+        style="--mdc-max-height: 380px"
+      >
+        <div class="mdc-viewport">
+          <div class="mdc-compare" data-mdc-compare-container>
+            <div class="mdc-compare-layer">
+              <img class="mdc-compare-img" src="../assets/slide-1.svg" alt="Before (v1 Dark)" />
+              <span class="mdc-compare-badge mdc-compare-badge-before" dir="auto">Before (v1 Dark)</span>
+            </div>
+            <div class="mdc-compare-layer mdc-compare-after">
+              <img class="mdc-compare-img" src="../assets/slide-2.svg" alt="After (v2 Light)" />
+              <span class="mdc-compare-badge mdc-compare-badge-after" dir="auto">After (v2 Light)</span>
+            </div>
+            <div class="mdc-compare-handle" data-mdc-compare-handle role="slider" tabindex="0" aria-label="Before and after split slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></div>
+          </div>
+        </div>
+        <div class="mdc-footer">
+          <span class="mdc-caption" dir="auto">Before (v1 Dark) ↔ After (v2 Light)</span>
+        </div>
+      </section>
+    </section>
+
+    <section id="two-up" class="pg-card">
+      <h2>3. Side-by-Side 2-Up Layout (<code>layout=2up</code>)</h2>
+      <p class="pg-card-desc">Displays two consecutive slides side by side on wide panes (≥ 720px) and automatically falls back to 1-up on mobile.</p>
+      <section
+        class="mdc-carousel"
+        role="region"
+        aria-roledescription="carousel"
+        aria-label="2-Up demo carousel"
+        tabindex="0"
+        data-mdc-carousel
+        data-mdc-id="pg-2up"
+        data-mdc-layout="2up"
+        data-mdc-slide-count="3"
+        data-mdc-initial-index="0"
+        data-mdc-loop="false"
+        data-mdc-show-captions="true"
+        data-mdc-show-counter="true"
+        data-mdc-enable-lightbox="true"
+        data-mdc-max-dots="16"
+        data-mdc-remember="false"
+        data-mdc-theme="aurora"
+        style="--mdc-max-height: 360px"
+      >
+        <div class="mdc-header">
+          <button type="button" class="mdc-nav-btn" data-mdc-prev aria-label="Previous slide">Previous</button>
+          <div class="mdc-dots" data-mdc-dots role="tablist" aria-label="Slide pagination"></div>
+          <button type="button" class="mdc-nav-btn" data-mdc-next aria-label="Next slide">Next</button>
+        </div>
+        <div class="mdc-viewport">
+          <div class="mdc-slide mdc-slide-image" role="group" data-mdc-slide="0" data-active="true" data-mdc-caption="01 — Dark Desktop">
+            <p><img src="../assets/slide-1.svg" alt="01 — Dark Desktop" /></p>
+          </div>
+          <div class="mdc-slide mdc-slide-image" role="group" data-mdc-slide="1" data-active="true" data-mdc-caption="02 — Light Contrast">
+            <p><img src="../assets/slide-2.svg" alt="02 — Light Contrast" /></p>
+          </div>
+          <div class="mdc-slide mdc-slide-image" role="group" data-mdc-slide="2" data-active="false" data-mdc-caption="03 — Mobile Portrait" hidden>
+            <p><img src="../assets/slide-3.svg" alt="03 — Mobile Portrait" /></p>
+          </div>
+        </div>
+        <div class="mdc-overview-grid" data-mdc-grid hidden></div>
+        <div class="mdc-filmstrip" data-mdc-filmstrip hidden></div>
+        <div class="mdc-footer">
+          <span class="mdc-caption" data-mdc-caption-display dir="auto"></span>
+          <div class="mdc-meta">
+            <span class="mdc-counter" data-mdc-counter>1–2 / 3</span>
+            <button type="button" class="mdc-expand-btn" data-mdc-grid-toggle aria-label="Toggle overview grid (G)" title="Overview grid (G)">⊞</button>
+            <button type="button" class="mdc-expand-btn" data-mdc-expand aria-label="Open slide image in lightbox" title="Expand image">⤢</button>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <section id="docs" class="pg-card">
+      <h2>4. Interactive Syntax &amp; Flag Documentation</h2>
+      <p class="pg-card-desc">
+        Click any info-string flag to inspect its syntax, defaults, and load a live working example into the Sandbox below. Full Markdown reference: <a href="https://github.com/Nader7x/markdown-carousel/blob/main/docs/SYNTAX.md" style="color:var(--pg-accent)">SYNTAX.md</a> · AI/LLM guide: <a href="../llms.txt" style="color:var(--pg-accent)">llms.txt</a>.
+      </p>
+      <div class="pg-chip-row" id="pg-flag-bar" role="group" aria-label="Info-string flags"></div>
+      <div class="pg-flag-detail" id="pg-flag-detail">
+        <div class="pg-flag-detail-info">
+          <div class="pg-flag-detail-title" id="pg-flag-title"></div>
+          <div class="pg-flag-detail-desc" id="pg-flag-desc"></div>
+        </div>
+        <button type="button" class="pg-btn pg-btn-primary pg-btn-sm" id="pg-flag-try">Try in Sandbox ↓</button>
+      </div>
+
+      <div class="pg-docs-grid">
+        <div class="pg-doc-box">
+          <h3>Keyboard &amp; Touch Shortcuts</h3>
+          <table class="pg-table">
+            <thead><tr><th>Input</th><th>Action</th></tr></thead>
+            <tbody>
+              <tr><td><span class="pg-kbd">←</span> / <span class="pg-kbd">→</span></td><td>Previous / Next slide (or page in 2-Up)</td></tr>
+              <tr><td><span class="pg-kbd">Home</span> / <span class="pg-kbd">End</span></td><td>Jump to first / last slide</td></tr>
+              <tr><td><span class="pg-kbd">G</span></td><td>Toggle Overview Grid</td></tr>
+              <tr><td><span class="pg-kbd">Enter</span> / click img</td><td>Open Pan &amp; Zoom Lightbox</td></tr>
+              <tr><td><span class="pg-kbd">+</span> / <span class="pg-kbd">-</span> / <span class="pg-kbd">0</span></td><td>Zoom in / out / Fit inside Lightbox</td></tr>
+              <tr><td><span class="pg-kbd">Esc</span></td><td>Close Grid or Lightbox (restores focus)</td></tr>
+              <tr><td>Mobile Touch</td><td>Swipe slides, pinch zoom, double-tap, swipe-down dismiss</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pg-doc-box">
+          <h3>Media &amp; Security Rules</h3>
+          <table class="pg-table">
+            <thead><tr><th>Feature</th><th>Behavior</th></tr></thead>
+            <tbody>
+              <tr><td>Images</td><td><code>.png</code> <code>.jpg</code> <code>.jpeg</code> <code>.webp</code> <code>.gif</code> <code>.svg</code> <code>.avif</code> (15 MB external cap)</td></tr>
+              <tr><td>Videos</td><td><code>.mp4</code> <code>.webm</code> <code>.mov</code> (auto-pauses on switch, 50 MB Obsidian cap)</td></tr>
+              <tr><td>Fence-aware</td><td>Ignores <code>&lt;!-- slide --&gt;</code> inside nested code blocks</td></tr>
+              <tr><td>Directives</td><td><code>&lt;!-- slide: title="..." caption="..." --&gt;</code></td></tr>
+              <tr><td>VS Code Trust</td><td>External local reads require <code>workspace.isTrusted</code></td></tr>
+              <tr><td>Obsidian Mobile</td><td>Zero Node <code>fs</code> access; shows vault-sync guidance</td></tr>
+              <tr><td>Privacy</td><td>100% local · zero telemetry · zero network calls</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="sandbox" class="pg-card">
+      <h2>5. Live Syntax Sandbox</h2>
+      <p class="pg-card-desc">Choose a preset or edit the fenced <code>carousel</code> block directly to see changes instantaneously.</p>
+      <div class="pg-editor-toolbar">
+        <div class="pg-chip-row" id="pg-preset-bar" style="margin-bottom:0"></div>
+        <button type="button" class="pg-btn pg-btn-sm" id="pg-copy-btn">Copy snippet</button>
+      </div>
+      <div class="pg-editor-grid">
+        <textarea id="pg-md-input" class="pg-textarea" spellcheck="false"></textarea>
+        <div id="pg-md-output"></div>
+      </div>
+    </section>
+
+    <footer class="pg-footer">
+      MIT Licensed · Zero telemetry · Zero network calls ·
+      <a href="https://github.com/Nader7x/markdown-carousel/blob/main/docs/SYNTAX.md">Syntax Docs</a> ·
+      <a href="../llms.txt">llms.txt</a> ·
+      <a href="https://github.com/Nader7x/markdown-carousel">Nader7x/markdown-carousel</a>
+    </footer>
+  </main>
+
+  <script src="../assets/preview.js"></script>
+  <script>
+    (function () {
+      var THEMES = [
+        'liquid-glass', 'dimmed-glass', 'aurora', 'sunset',
+        'forest', 'nord', 'midnight', 'glass',
+        'warm', 'minimal', 'contrast', 'auto'
+      ];
+      var hero = document.getElementById('pg-hero-carousel');
+      var themeBar = document.getElementById('pg-theme-bar');
+
+      function setHeroTheme(theme) {
+        if (theme === 'auto') hero.removeAttribute('data-mdc-theme');
+        else hero.setAttribute('data-mdc-theme', theme);
+        Array.from(themeBar.children).forEach(function (btn) {
+          btn.setAttribute('aria-pressed', btn.dataset.theme === theme ? 'true' : 'false');
+        });
+      }
+
+      THEMES.forEach(function (theme) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pg-chip';
+        btn.dataset.theme = theme;
+        btn.textContent = theme;
+        btn.setAttribute('aria-pressed', theme === 'liquid-glass' ? 'true' : 'false');
+        btn.addEventListener('click', function () { setHeroTheme(theme); });
+        themeBar.appendChild(btn);
+      });
+
+      var PRESETS = {
+        basic: '````carousel theme=dimmed-glass loop\n![01 — Dark Desktop](../assets/slide-1.svg)\n<!-- slide: title="02 — Custom Directive Title" -->\n![02 — Second Capture](../assets/slide-2.svg)\n<!-- slide -->\n![03 — Mobile Portrait](../assets/slide-3.svg)\n````',
+        rtl: '````carousel theme=aurora loop\n![01 — Mall Home (EN LTR)](../assets/slide-1.svg)\n<!-- slide: title="02 — البحث المتقدم /ar/search?q=هودي (AR RTL)" -->\n![02 — البحث المتقدم](../assets/slide-2.svg)\n````',
+        filmstrip: '````carousel theme=liquid-glass filmstrip loop\n![01 — Dark Surface](../assets/slide-1.svg)\n<!-- slide -->\n![02 — Light Surface](../assets/slide-2.svg)\n<!-- slide -->\n![03 — Mobile Portrait](../assets/slide-3.svg)\n````',
+        compare: '````carousel compare theme=midnight\n![Before (v1 Dark)](../assets/slide-1.svg)\n<!-- slide -->\n![After (v2 Light)](../assets/slide-2.svg)\n````',
+        twoup: '````carousel layout=2up theme=nord\n![01 — Desktop Dark](../assets/slide-1.svg)\n<!-- slide -->\n![02 — Light Contrast](../assets/slide-2.svg)\n<!-- slide -->\n![03 — Mobile Portrait](../assets/slide-3.svg)\n````',
+        rich: '````carousel theme=forest\n<!-- slide: title="01 — Release Checklist" -->\n### Rich Markdown Slide\nSupports **tables**, *emphasis*, `inline code`, and nested 3-backtick code fences safely.\n<!-- slide: title="02 — Nested Fence Example" -->\n```markdown\n![Example](./img.png)\n<!-- slide -->\n![Second](./img2.png)\n```\n<!-- slide: title="03 — Visual Slide" -->\n![Visual Slide](../assets/slide-1.svg)\n````'
+      };
+
+      var FLAGS = [
+        { key: 'theme=', desc: 'Override the visual preset for a single carousel block. Supports all 12 themes including liquid-glass, dimmed-glass, aurora, sunset, forest, nord, and contrast.', preset: '````carousel theme=sunset loop\n![01 — Sunset Dusk Theme](../assets/slide-1.svg)\n<!-- slide -->\n![02 — Light Contrast](../assets/slide-2.svg)\n````' },
+        { key: 'layout=2up', desc: 'Display two consecutive slides side by side on panes ≥ 720px, automatically falling back to 1-up on narrow splits and mobile phones.', preset: PRESETS.twoup },
+        { key: 'compare', desc: 'Render an interactive Before/After draggable split curtain for exactly 2 single-image slides. Keyboard accessible and stacks vertically when printing.', preset: PRESETS.compare },
+        { key: 'filmstrip', desc: 'Show a horizontal scrollable thumbnail strip directly beneath the carousel viewport for fast visual jumping.', preset: PRESETS.filmstrip },
+        { key: 'loop', desc: 'Wrap seamlessly from the last slide back to the first (and vice versa). Use noloop to override a global loop setting.', preset: PRESETS.basic },
+        { key: 'caption=off', desc: 'Hide the footer caption line when screenshots already contain self-explanatory titles.', preset: '````carousel caption=off theme=minimal\n![01 — Clean Frame](../assets/slide-1.svg)\n<!-- slide -->\n![02 — Second Frame](../assets/slide-2.svg)\n````' },
+        { key: 'start=2', desc: 'Open directly on a specific 1-based slide index (e.g. start=2 opens on Slide 2).', preset: '````carousel start=2 theme=midnight\n![01 — First Slide](../assets/slide-1.svg)\n<!-- slide -->\n![02 — Started Here!](../assets/slide-2.svg)\n<!-- slide -->\n![03 — Third Slide](../assets/slide-3.svg)\n````' },
+        { key: 'height=220px', desc: 'Override the maximum media height per block using any validated CSS length (px, vh, dvh, rem, %).', preset: '````carousel height=220px theme=warm\n![01 — Compact Height](../assets/slide-1.svg)\n<!-- slide -->\n![02 — Light Frame](../assets/slide-2.svg)\n````' },
+        { key: 'fit=cover', desc: 'Switch media framing from contain (default) to cover so edge-to-edge hero captures fill the viewport width.', preset: '````carousel fit=cover height=240px theme=contrast\n![01 — Edge to Edge Cover](../assets/slide-1.svg)\n<!-- slide -->\n![02 — Light Surface](../assets/slide-2.svg)\n````' },
+        { key: 'autoplay=3s', desc: 'Auto-advance every 1–60 seconds with a Play/Pause footer button. Automatically pauses on hover, focus, hidden tab, or prefers-reduced-motion: reduce.', preset: '````carousel autoplay=3s loop theme=aurora\n![01 — Auto-Advancing](../assets/slide-1.svg)\n<!-- slide -->\n![02 — Pause on Hover](../assets/slide-2.svg)\n<!-- slide -->\n![03 — Respects Reduced Motion](../assets/slide-3.svg)\n````' }
+      ];
+
+      var input = document.getElementById('pg-md-input');
+      var output = document.getElementById('pg-md-output');
+      var flagBar = document.getElementById('pg-flag-bar');
+      var flagTitle = document.getElementById('pg-flag-title');
+      var flagDesc = document.getElementById('pg-flag-desc');
+      var flagTry = document.getElementById('pg-flag-try');
+      var presetBar = document.getElementById('pg-preset-bar');
+      var copyBtn = document.getElementById('pg-copy-btn');
+
+      var activeFlag = FLAGS[0];
+
+      function selectFlag(flag) {
+        activeFlag = flag;
+        flagTitle.textContent = flag.key;
+        flagDesc.textContent = flag.desc;
+        Array.from(flagBar.children).forEach(function (btn) {
+          btn.setAttribute('aria-pressed', btn.dataset.flag === flag.key ? 'true' : 'false');
+        });
+      }
+
+      FLAGS.forEach(function (flag) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pg-chip pg-chip-mono';
+        btn.dataset.flag = flag.key;
+        btn.textContent = flag.key;
+        btn.addEventListener('click', function () { selectFlag(flag); });
+        flagBar.appendChild(btn);
+      });
+      selectFlag(FLAGS[0]);
+
+      flagTry.addEventListener('click', function () {
+        input.value = activeFlag.preset;
+        renderSandbox();
+        document.getElementById('sandbox').scrollIntoView({ behavior: 'smooth' });
+      });
+
+      Object.keys(PRESETS).forEach(function (key) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pg-chip';
+        btn.textContent = key;
+        btn.addEventListener('click', function () {
+          input.value = PRESETS[key];
+          renderSandbox();
+        });
+        presetBar.appendChild(btn);
+      });
+
+      copyBtn.addEventListener('click', function () {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(input.value).then(function () {
+            copyBtn.textContent = 'Copied!';
+            window.setTimeout(function () { copyBtn.textContent = 'Copy snippet'; }, 1400);
+          });
+        }
+      });
+
+      function escapeHtml(s) {
+        return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function renderInlineMd(text) {
+        return escapeHtml(text)
+          .replace(/`([^`]+)`/g, '<code style="background:rgba(255,255,255,0.1);padding:0.1em 0.35em;border-radius:4px;font-family:SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:0.88em">$1</code>')
+          .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+          .replace(/\*([^*]+)\*/g, '<em>$1</em>');
+      }
+
+      function renderSafeMiniMarkdown(text) {
+        var lines = text.replace(/\r\n?/g, '\n').split('\n');
+        var html = [];
+        var inCode = false;
+        var codeBuf = [];
+        for (var i = 0; i < lines.length; i += 1) {
+          var line = lines[i];
+          if (/^ {0,3}(?:`{3,}|~{3,})/.test(line)) {
+            if (inCode) {
+              html.push('<pre style="background:rgba(2,6,23,0.75);border:1px solid rgba(148,163,184,0.22);border-radius:6px;padding:0.65rem 0.8rem;overflow-x:auto;margin:0.4rem 0;font-size:0.8rem"><code>' + escapeHtml(codeBuf.join('\n')) + '</code></pre>');
+              codeBuf = [];
+              inCode = false;
+            } else {
+              inCode = true;
+            }
+            continue;
+          }
+          if (inCode) {
+            codeBuf.push(line);
+            continue;
+          }
+          var h = line.match(/^ {0,3}(#{1,6})\s+(.+)$/);
+          if (h) {
+            var lvl = Math.min(6, h[1].length);
+            html.push('<h' + lvl + ' style="margin:0 0 0.45rem;font-size:' + (lvl <= 2 ? '1.15rem' : '1rem') + '">' + renderInlineMd(h[2]) + '</h' + lvl + '>');
+          } else if (line.trim()) {
+            html.push('<p style="margin:0.25rem 0;line-height:1.5">' + renderInlineMd(line) + '</p>');
+          }
+        }
+        return html.join('');
+      }
+
+      function renderSandbox() {
+        var raw = input.value.replace(/\r\n?/g, '\n');
+        var lines = raw.split('\n');
+        var first = lines[0] || '';
+        var m = first.match(/^ {0,3}(?:`{3,}|~{3,})\s*carousel(.*)$/i);
+        var info = m ? m[1] : '';
+        var bodyLines = m ? lines.slice(1) : lines;
+        if (bodyLines.length && /^ {0,3}(?:`{3,}|~{3,})\s*$/.test(bodyLines[bodyLines.length - 1])) {
+          bodyLines = bodyLines.slice(0, -1);
+        }
+
+        var slides = [];
+        var buf = [];
+        var pendingTitle = '';
+        var activeFence = null;
+        bodyLines.forEach(function (line) {
+          if (activeFence) {
+            buf.push(line);
+            var closeM = line.match(/^ {0,3}(`{3,}|~{3,})\s*$/);
+            if (closeM && closeM[1][0] === activeFence.ch && closeM[1].length >= activeFence.len) {
+              activeFence = null;
+            }
+            return;
+          }
+          var d = line.match(/^\s*<!--\s*slide(?:\s*:\s*(.*?))?\s*-->\s*$/i);
+          if (d) {
+            if (buf.join('\n').trim()) slides.push({ text: buf.join('\n').trim(), title: pendingTitle });
+            buf = [];
+            var tm = (d[1] || '').match(/(?:caption|title)\s*=\s*"([^"]+)"/i);
+            pendingTitle = tm ? tm[1] : '';
+          } else {
+            var openM = line.match(/^ {0,3}(`{3,}|~{3,})/);
+            if (openM) {
+              activeFence = { ch: openM[1][0], len: openM[1].length };
+            }
+            buf.push(line);
+          }
+        });
+        if (buf.join('\n').trim()) slides.push({ text: buf.join('\n').trim(), title: pendingTitle });
+
+        var themeMatch = info.match(/\btheme=([\w-]+)/i);
+        var theme = themeMatch ? themeMatch[1] : 'auto';
+        var loop = /\bloop\b/i.test(info) && !/\bnoloop\b/i.test(info);
+        var filmstrip = /\bfilmstrip\b/i.test(info) && !/\bfilmstrip=off\b/i.test(info);
+        var showCaptions = !/\bcaption=off\b/i.test(info);
+        var isCompare = /\bcompare\b/i.test(info) && slides.length === 2;
+        var layout2Up = /\blayout=2up\b/i.test(info);
+        var fitCover = /\bfit=cover\b/i.test(info);
+        var startMatch = info.match(/\bstart=(\d+)/i);
+        var startIdx = startMatch ? Math.max(0, parseInt(startMatch[1], 10) - 1) : 0;
+        var heightMatch = info.match(/\bheight=([0-9.]+(?:px|vh|vw|rem|em|%|dvh|svh))/i);
+        var maxHeight = heightMatch ? heightMatch[1] : '260px';
+        var autoMatch = info.match(/\bautoplay=(\d+)s?/i);
+        var autoplayMs = autoMatch ? Math.min(60, Math.max(1, parseInt(autoMatch[1], 10))) * 1000 : 0;
+
+        var sec = document.createElement('section');
+        sec.className = 'mdc-carousel';
+        sec.tabIndex = 0;
+        sec.setAttribute('data-mdc-carousel', '');
+        sec.setAttribute('data-mdc-id', 'pg-sandbox-' + Math.random().toString(36).slice(2, 7));
+        sec.setAttribute('data-mdc-slide-count', String(slides.length));
+        sec.setAttribute('data-mdc-initial-index', String(startIdx));
+        sec.setAttribute('data-mdc-loop', loop ? 'true' : 'false');
+        sec.setAttribute('data-mdc-show-captions', showCaptions ? 'true' : 'false');
+        sec.setAttribute('data-mdc-filmstrip', filmstrip ? 'true' : 'false');
+        sec.setAttribute('data-mdc-remember', 'false');
+        if (theme !== 'auto') sec.setAttribute('data-mdc-theme', theme);
+        if (layout2Up) sec.setAttribute('data-mdc-layout', '2up');
+        if (fitCover) sec.setAttribute('data-mdc-fit', 'cover');
+        if (autoplayMs >= 1000) sec.setAttribute('data-mdc-autoplay-ms', String(autoplayMs));
+        sec.style.setProperty('--mdc-max-height', maxHeight);
+
+        if (isCompare) {
+          var vp = document.createElement('div');
+          vp.className = 'mdc-viewport';
+          var cmp = document.createElement('div');
+          cmp.className = 'mdc-compare';
+          cmp.setAttribute('data-mdc-compare-container', '');
+          slides.forEach(function (sl, i) {
+            var im = sl.text.match(/!\[([^\]]*)\]\(([^)]+)\)/);
+            var layer = document.createElement('div');
+            layer.className = i === 1 ? 'mdc-compare-layer mdc-compare-after' : 'mdc-compare-layer';
+            if (im) {
+              var img = document.createElement('img');
+              img.className = 'mdc-compare-img';
+              img.src = im[2];
+              img.alt = im[1];
+              layer.appendChild(img);
+            }
+            var badge = document.createElement('span');
+            badge.className = i === 1 ? 'mdc-compare-badge mdc-compare-badge-after' : 'mdc-compare-badge mdc-compare-badge-before';
+            badge.textContent = sl.title || (im ? im[1] : (i === 0 ? 'Before' : 'After'));
+            layer.appendChild(badge);
+            cmp.appendChild(layer);
+          });
+          var handle = document.createElement('div');
+          handle.className = 'mdc-compare-handle';
+          handle.setAttribute('data-mdc-compare-handle', '');
+          handle.setAttribute('role', 'slider');
+          handle.tabIndex = 0;
+          handle.setAttribute('aria-valuemin', '0');
+          handle.setAttribute('aria-valuemax', '100');
+          handle.setAttribute('aria-valuenow', '50');
+          cmp.appendChild(handle);
+          vp.appendChild(cmp);
+          sec.appendChild(vp);
+          output.textContent = '';
+          output.appendChild(sec);
+          return;
+        }
+
+        var header = document.createElement('div');
+        header.className = 'mdc-header';
+        header.innerHTML =
+          '<button type="button" class="mdc-nav-btn" data-mdc-prev>Previous</button>' +
+          '<div class="mdc-dots" data-mdc-dots></div>' +
+          '<button type="button" class="mdc-nav-btn" data-mdc-next>Next</button>';
+
+        var viewport = document.createElement('div');
+        viewport.className = 'mdc-viewport';
+        slides.forEach(function (sl, i) {
+          var el = document.createElement('div');
+          el.className = 'mdc-slide mdc-slide-image';
+          el.setAttribute('data-mdc-slide', String(i));
+          el.setAttribute('data-active', i === startIdx ? 'true' : 'false');
+          if (i !== startIdx) el.hidden = true;
+          var im = sl.text.trim().match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
+          var cap = sl.title || (im ? im[1] : sl.text.replace(/^#+\s*/, '').split('\n')[0].slice(0, 40));
+          el.setAttribute('data-mdc-caption', cap);
+          if (im) {
+            var p = document.createElement('p');
+            var img = document.createElement('img');
+            img.src = im[2];
+            img.alt = im[1];
+            p.appendChild(img);
+            el.appendChild(p);
+          } else {
+            el.className = 'mdc-slide mdc-slide-rich';
+            el.innerHTML = renderSafeMiniMarkdown(sl.text);
+          }
+          viewport.appendChild(el);
+        });
+
+        var grid = document.createElement('div');
+        grid.className = 'mdc-overview-grid';
+        grid.setAttribute('data-mdc-grid', '');
+        grid.hidden = true;
+
+        var strip = document.createElement('div');
+        strip.className = 'mdc-filmstrip';
+        strip.setAttribute('data-mdc-filmstrip', '');
+        strip.hidden = !filmstrip;
+
+        var footer = document.createElement('div');
+        footer.className = 'mdc-footer';
+        footer.innerHTML =
+          '<span class="mdc-caption" data-mdc-caption-display dir="auto"></span>' +
+          '<div class="mdc-meta"><span class="mdc-counter" data-mdc-counter></span>' +
+          (autoplayMs >= 1000 ? '<button type="button" class="mdc-expand-btn" data-mdc-autoplay-toggle title="Toggle autoplay">⏸</button>' : '') +
+          '<button type="button" class="mdc-expand-btn" data-mdc-grid-toggle title="Overview grid (G)">⊞</button>' +
+          '<button type="button" class="mdc-expand-btn" data-mdc-expand title="Expand">⤢</button></div>';
+
+        sec.append(header, viewport, grid, strip, footer);
+        output.textContent = '';
+        output.appendChild(sec);
+      }
+
+      input.value = PRESETS.basic;
+      input.addEventListener('input', renderSandbox);
+      renderSandbox();
+    })();
+  </script>
+</body>
+</html>
