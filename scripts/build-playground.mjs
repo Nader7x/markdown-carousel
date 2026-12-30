@@ -23,4 +23,10 @@ for (const [srcRel, destName] of copies) {
   fs.copyFileSync(src, dest);
 }
 
-console.log(`Playground assets synced to docs/assets/ (${copies.length} files).`);
+// Mirror llms.txt into docs/ so GitHub Pages serves it at /llms.txt
+const rootLlms = path.join(rootDir, 'llms.txt');
+if (fs.existsSync(rootLlms)) {
+  fs.copyFileSync(rootLlms, path.join(rootDir, 'docs', 'llms.txt'));
+}
+
+console.log(`Playground assets synced to docs/assets/ (${copies.length} files + llms.txt).`);

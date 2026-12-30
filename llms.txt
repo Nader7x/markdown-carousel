@@ -1,0 +1,62 @@
+# Markdown Carousel
+
+> Interactive image carousels, before/after split comparisons, video walkthroughs, and zoomable galleries natively inside VS Code, Open VSX editors (Cursor, Windsurf, VSCodium, Positron), and Obsidian (Desktop & Mobile) — with zero interference to built-in Markdown previews, themes, or plugins.
+
+Markdown Carousel renders Antigravity-style fenced `carousel` Markdown blocks using only host-native composable APIs (`markdown.markdownItPlugins` in VS Code and `registerMarkdownCodeBlockProcessor` in Obsidian). All parsing, theming, Lightbox, and clipboard operations run 100% locally with zero telemetry and zero network calls.
+
+## Links & Docs
+
+- [Syntax Reference](https://github.com/Nader7x/markdown-carousel/blob/main/docs/SYNTAX.md): Complete fenced block grammar, per-slide directives, flags, themes, path rules, and keyboard shortcuts.
+- [Interactive Playground](https://nader7x.github.io/markdown-carousel/): Zero-install live demo with all 12 themes, Compare slider, 2-Up layout, Overview Grid, and syntax sandbox.
+- [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=nader7x.markdown-carousel): Install `nader7x.markdown-carousel` in VS Code.
+- [Open VSX Registry](https://open-vsx.org/extension/nader7x/markdown-carousel): Install in Cursor, Windsurf, VSCodium, and Positron.
+- [GitHub Releases / Obsidian BRAT](https://github.com/Nader7x/markdown-carousel/releases/latest): Release assets (`main.js`, `manifest.json`, `styles.css`, `.vsix`) with SLSA provenance attestations.
+- [Changelog](https://github.com/Nader7x/markdown-carousel/blob/main/CHANGELOG.md): Release history and breaking/feature notes.
+- [Repository & Engineering Rules](https://github.com/Nader7x/markdown-carousel/blob/main/AGENTS.md): Zero-interference invariants and security rules.
+
+## Quick Syntax for AI Agents & Authors
+
+Use a 4-backtick fenced code block (```` ````carousel ````) whenever slides may contain nested 3-backtick code fences. Separate slides with `<!-- slide -->` on its own line (never inline inside prose).
+
+````markdown
+````carousel theme=liquid-glass loop
+![01 — Desktop Capture](./screenshots/01-desktop.png)
+<!-- slide: title="02 — Arabic RTL Caption (العربية)" -->
+![02 — البحث المتقدم](./screenshots/02-arabic.png)
+<!-- slide -->
+### Rich Markdown Slide
+Supports **tables**, callouts, lists, Mermaid, LaTeX, and nested 3-backtick code fences.
+````
+````
+
+## Info-String Flags
+
+- `theme=<name>`: `auto` (default), `minimal`, `glass`, `liquid-glass`, `dimmed-glass`, `midnight`, `aurora`, `sunset`, `forest`, `warm`, `nord`, `contrast`
+- `layout=single` | `layout=2up`: Single slide (default) or side-by-side pair on wide panes (≥ 720px, auto-falls back to 1-up on mobile/narrow splits)
+- `compare` | `compare=off`: Interactive Before/After draggable split curtain for exactly 2 single-image slides
+- `filmstrip` | `filmstrip=off`: Toggle horizontal thumbnail strip below viewport
+- `loop` | `noloop`: Override wrap-around navigation
+- `caption=on` | `caption=off`: Show or hide footer captions (`dir="auto"` for RTL/LTR)
+- `start=<N>`: 1-based initial slide index (e.g. `start=2`)
+- `height=<length>`: Per-block CSS max height (e.g. `height=480px`, `height=60vh`)
+- `fit=contain` | `fit=cover`: Media object-fit mode
+- `autoplay=<N>s`: Auto-advance every 1–60 seconds (auto-pauses on hover, focus, hidden tab, or `prefers-reduced-motion: reduce`)
+
+## Per-Slide Metadata Directives
+
+- Standard delimiter: `<!-- slide -->`
+- With metadata: `<!-- slide: title="Checkout Quote (Cairo)" caption="Optional footer note" -->`
+- Supported keys: `title`, `caption` (single or double quotes, escaped quotes supported, malformed attributes ignored safely).
+
+## Supported Media
+
+- Images: `.png`, `.jpg`, `.jpeg`, `.webp` (including animated recordings), `.gif`, `.svg`, `.avif` (15 MB cap when reading external local files)
+- Videos: `.mp4`, `.webm`, `.mov` (rendered as `<video controls playsinline preload="metadata">`, auto-paused when navigating away, 50 MB cap for external desktop Blob URLs in Obsidian)
+- Rich Markdown: headings, paragraphs, tables, callouts, lists, math, Mermaid, Obsidian `![[wikilinks]]`, and nested fenced code blocks
+
+## Path Resolution & Security
+
+- Relative paths (`./assets/img.png`, `../shots/01.png`) and remote URLs pass through unchanged.
+- In-workspace / in-vault absolute paths rewrite cleanly to relative paths.
+- External absolute paths (`C:/...`, `/Users/...`, `file:///...`) are read-only, gated by `vscode.workspace.isTrusted` in VS Code and `Platform.isDesktopApp` in Obsidian.
+- Obsidian Mobile hides the desktop filesystem toggle and displays an actionable diagnostic card suggesting vault-relative links or `![[wikilinks]]`.

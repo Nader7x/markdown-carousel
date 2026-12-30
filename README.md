@@ -162,6 +162,8 @@ pnpm run test:e2e && pnpm run package:vscode
 
 <p align="center">
   <a href="https://nader7x.github.io/markdown-carousel/"><strong>Try the Live Playground</strong></a> ·
+  <a href="./docs/SYNTAX.md"><strong>Syntax Reference</strong></a> ·
+  <a href="./llms.txt"><strong>llms.txt</strong></a> ·
   <a href="https://github.com/Nader7x/markdown-carousel"><strong>Star on GitHub</strong></a> ·
   <a href="https://github.com/Nader7x/markdown-carousel/issues"><strong>Report an Issue</strong></a> ·
   MIT License
