@@ -22,3 +22,7 @@ coverage/
 Thumbs.db
 .vscode-test/
 *.log
+
+# Design-taste-frontend build/check artifacts
+docs/next/.taste-skill/
+docs/next/shots/
